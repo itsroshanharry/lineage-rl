@@ -1,0 +1,28 @@
+[project]
+name = "lineage-rl"
+version = "0.0.1"
+description = "LineageRL: trace a downstream data symptom to its upstream root cause in a generated dbt/DuckDB project, and fix it at the source."
+readme = "README.md"
+license = "MIT"
+tags = ["data-engineering", "dbt", "debugging", "multi-turn", "tool-use", "v1"]
+requires-python = ">=3.11,<3.14"
+# Runtime deps of the Hub package only (evaluator side). dbt runs inside the sandboxes.
+dependencies = [
+    "verifiers>=0.5.1",
+    "duckdb==2.0.1",
+]
+
+[dependency-groups]
+dev = [
+    "dbt-core==1.12.8",
+    "dbt-duckdb==1.11.1",
+    "sqlglot==30.40.0",
+    "pytest==8.4.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lineagerl"]
