@@ -2,6 +2,23 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-11: Linux checks in the Codespace
+
+- **Codespace.** `lineage-rl-dev-6q694gw57592rxj9` (Linux 6.8.0-1070-azure, Python 3.12, uv sync of the
+  same lock).
+- **Parity, executor vs dbt, on Linux:** identical results for clean,
+  `dropped_coalesce@stg_customers`, `fanout_double_count@stg_customers` and
+  `timezone_date_boundary@stg_web_orders`.
+  - On Linux each dbt command (`seed`, `run` or `test`) takes about 5 s for the 23-model project.
+    The full check (4 cases × 3 commands) took 62 s.
+- **Cross-platform determinism.** The JSON of 3 generated tasks (off_by_one, fanout, currency)
+  hashes to `69237d7528cf3c21` on both Windows and Linux. That covers the files, symptoms, answer
+  keys and reference hashes.
+- **Owner decisions:**
+  - agent and grading sandboxes use Prime sandboxes (the `prime` runtime);
+  - commits carry no co-author trailers;
+  - CLAUDE.md is kept out of the repo until the README disclosure question is settled.
+
 ## 2026-12-11: Phase 1 started
 
 **Research (no spend).**
