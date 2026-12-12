@@ -78,7 +78,7 @@ def main() -> int:
     ap.add_argument("--out", default="data/soak")
     ap.add_argument("--resume", action="store_true")
     a = ap.parse_args()
-    out = Path(a.out)
+    out = Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     res_path = out / "results.jsonl"
     done = set()

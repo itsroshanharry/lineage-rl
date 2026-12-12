@@ -135,7 +135,7 @@ def main() -> int:
     tables = [t for t in a.tables.split(",") if t]
     try:
         with ThreadPoolExecutor(len(a.projects)) as pool:
-            futs = {p: pool.submit(grade_project, a.dbt, Path(p), tables, a.timeout) for p in a.projects}
+            futs = {p: pool.submit(grade_project, a.dbt, Path(p).resolve(), tables, a.timeout) for p in a.projects}
             res = {p: f.result() for p, f in futs.items()}
     except (GraderFault, FileNotFoundError) as e:
         print(json.dumps({"grader_fault": str(e)[-3000:]}))

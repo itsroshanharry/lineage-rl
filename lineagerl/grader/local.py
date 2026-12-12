@@ -81,6 +81,7 @@ def run_sandbox_grade(projects: dict[str, dict[str, str]], tables: list[str], wo
 def grade_workspace(task: dict, workspace: Path, work: Path, dbt: str, cfg: G.GradeConfig | None = None,
                     log_dir: Path | None = None) -> dict:
     t0 = time.time()
+    workspace, work = workspace.resolve(), work.resolve()
     files, answer = task["files"], task["answer"]
     data = archive(workspace, project_name(files))
     too_big = len(data) > G.MAX_ARCHIVE_BYTES  # the sandbox refuses to read an archive this large

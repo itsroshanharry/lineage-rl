@@ -327,7 +327,7 @@ def main() -> int:
     ap.add_argument("--tasks", type=int, default=len(TASKS))
     ap.add_argument("--only", default="")
     a = ap.parse_args()
-    out = Path(a.out)
+    out = Path(a.out).resolve()
     tmp = out / "work"
     rows = []
     for seed, s in TASKS[: a.tasks]:
