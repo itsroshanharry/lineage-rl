@@ -55,6 +55,30 @@ def _csvs(tpl, data) -> dict[str, str]:
     return {s.name: ex.rows_to_csv([c for c, _ in s.cols], data[s.name]) for s in tpl.SEEDS}
 
 
+def seed_files(template: str, data_seed: int) -> dict[str, str]:
+    """The seed CSVs of `template` for one data seed, keyed by project path (used by the grader for
+    the held-out seed; the data never depends on the project structure)."""
+    tpl = TEMPLATES[template]
+    return {s.path: csv for s, csv in zip(tpl.SEEDS, _csvs(tpl, tpl.make_data(random.Random(data_seed))).values())}
+
+
+def patch_context(clean: str, old: str, new: str) -> tuple[str, str]:
+    """Whole lines around the planted swap, widened until they occur exactly once in the faulty SQL.
+    Replacing the first with the second in the faulty file restores the clean file exactly."""
+    i = clean.index(old)
+    bad = clean[:i] + new + clean[i + len(old):]
+    lo, hi = bad.rfind("\n", 0, i) + 1, bad.find("\n", i + len(new))
+    hi = len(bad) if hi < 0 else hi
+    while bad.count(bad[lo:hi]) > 1:
+        lo = bad.rfind("\n", 0, max(0, lo - 1)) + 1 if lo > 0 else 0
+        nxt = bad.find("\n", hi + 1)
+        hi = len(bad) if nxt < 0 else nxt
+    faulty_ctx = bad[lo:hi]
+    fixed_ctx = clean[lo:hi + len(old) - len(new)]
+    assert bad.replace(faulty_ctx, fixed_ctx, 1) == clean
+    return faulty_ctx, fixed_ctx
+
+
 def _dist_from(spec, start: str) -> dict[str, int]:
     ch, dist, q = spec.children(), {start: 0}, deque([start])
     while q:
@@ -297,7 +321,8 @@ def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
         fc = ex.column_value_hashes(con_vis, rel_v[name])
         cand = dict(verdict="fault", root_cause_model=name, faulty_columns=sorted(c for c in cc if cc[c] != fc.get(c)),
                     fault_type=st.fault_type, fault_note=st.note,
-                    patch=dict(path=m.path, faulty=st.new, fixed=st.old),
+                    patch=dict(path=m.path, faulty=st.new, fixed=st.old,
+                               **dict(zip(("faulty_context", "fixed_context"), patch_context(m.sql, st.old, st.new)))),
                     minimal_patch_lines=_diff_size(bad_sql, m.sql), changed_marts=changed, failing_tests=failing,
                     depth=depth, symptom_model=where, symptom_style_used=style,
                     suspects=_suspects(spec, name, where))
