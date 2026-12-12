@@ -224,7 +224,10 @@ def score(answer: dict, sub: dict | None, ws: dict, results: dict | None, cfg: G
         checks["4_edit_scope"] = not ws["violations"]
         checks["5_false_alarm"] = verdict == "no_fault" and not ws["edited_paths"] and not ws["violations"]
     d["checks"] = checks
-    d["first_failing_check"] = next((k for k, v in checks.items() if not v), None)
+    # Diagnostic order: the verdict and the edit scope first, since a violation means no build ran and
+    # checks 2-3 then fail only as a consequence.
+    order = sorted(checks, key=lambda k: {"1": 0, "5": 1, "4": 2, "2": 3, "3": 4}[k[0]])
+    d["first_failing_check"] = next((k for k in order if not checks[k]), None)
     d["success"] = float(all(checks.values()))
     fix = float(all(v for k, v in checks.items() if not k.startswith("1_")))
     if fix and fault and cfg.rewrite_mode == "penalty" and d["diff_ratio"] > cfg.rewrite_limit:
