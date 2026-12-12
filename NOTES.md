@@ -46,15 +46,29 @@ funnels).
    columns. Cross-check after the fix: 22,162 and 16,906 columns agree at 200 and 300 models, 0
    disagreements.
 
-**Finding, not fixed: the search space barely grows with size.**
+**Finding, then fixed: the search space did not grow with size.**
 - `analysis/search_space.py` counts the models upstream of the symptom (what a careful engineer must
-  consider): median 15 at 15–30 models, 14 at 31–80, 15 at 81–150 and 15 at 151–300.
-- Each branch is a separate tree hanging off a core anchor, and symptoms mostly sit on core marts.
-  Larger projects add files to ignore, not lineage to trace.
-- An agent that follows lineage from the symptom is barely affected by size; one that reads broadly
-  is.
-- Next step (Phase 3.5 follow-up): make large projects converge more, so that marts' upstream sets
-  grow with size. Until then, the README must not claim that size widens the search.
+  consider). With recipes alone the median was about 15 at every size (15 / 14 / 15 / 15 for 15–30,
+  31–80, 81–150 and 151–300 models).
+- Cause: each branch was a separate tree hanging off a core anchor, and symptoms mostly sit on core
+  marts. Larger projects added files to ignore, not lineage to trace. The converging 360 and KPI
+  recipes did not change this, because symptoms rarely land on them.
+- Fix: a quarter of the growth is now **interposed inside the existing lineage**. A step is put on a
+  model-to-model edge (`stg_invoices` -> `stg_invoices_typed` -> child), as pipelines lengthen over
+  the years. It passes every column through; some re-cast a money column in place (a suspect, with a
+  truncating-cast site) or default its NULLs to 0 (a dropped-coalesce site). The child's ref,
+  parents and column lineage are rewired, and model order is re-sorted topologically.
+- After the fix (120 trial tasks), the median candidates upstream of the symptom:
+
+  | Size | Candidates | Of which padding | Upstream SQL lines |
+  |---|---|---|---|
+  | 15–30 | 15 | 0 | 124 |
+  | 31–80 | 16 | 5 | 142 |
+  | 81–150 | 26 | 16 | 221 |
+  | 151–300 | 37 | 26 | 305 |
+
+  The sqlglot cross-check agrees on every column (16,508 at 300 models), and all 4 template
+  self-checks pass.
 
 **Held-out template `logistics`** (shipments, carrier tracking, freight invoices, warehouses): all 12
 fault types are detectable in the self-check, and the in-process build matches dbt. One fix during the
