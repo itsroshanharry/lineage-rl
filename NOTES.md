@@ -2,6 +2,36 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Phase 5, gpt-6-luna on `test_hard`, 10 tasks × 2 attempts
+
+**Run.** Hosted eval `tnfnqel5q23vu1539irz7uos` (new account, Hub 0.0.4), same settings as the
+medium run. 20 attempts, 0 errors. Inference $0.096, about $0.0048 per attempt (medium was
+$0.0036).
+
+- Fault tasks (9): **pass@1 0.78 [0.56, 1.00]**, pass@2 0.89, pass^2 0.67.
+  - Root cause named correctly in 0.83 of attempts.
+  - Evidence recall 0.98.
+  - 0 turn-cap hits.
+- False alarm (1 task, 2 attempts): both correct.
+- **Difficulty curve so far (luna):** medium 0.93 → hard 0.78. It falls with size and depth, as
+  intended. Easy has only the 5-task smoke runs (0.80 twice, the same task failing both times), so
+  it is not comparable yet.
+
+**Failures (4 of 18 attempts). All are genuine, and none is a task defect:**
+- `ad_spend-7200000044` (200 models, `wrong_fallback_after_rename` in `stg_meta_spend`), both
+  attempts: `no_fault`.
+  - luna read `stg_meta_spend.sql` and then queried the raw table through the buggy expression
+    itself (`coalesce(report_date, date_stop)`). It concluded the data was real.
+  - The fix is one word (`date_stop` → `date_start`). This is the same one-token blindness the probe
+    found in gpt-oss-20b.
+  - Evidence recall 1.0 but not grounded: it looked at the right model and did not see the bug.
+- `ecommerce-7200000006` (dropped COALESCE in `stg_order_items`): patched `int_order_items_enriched`
+  downstream instead.
+- `ecommerce-7200000015` (fan-out at `stg_customers`): right model, but it rewrote it into a
+  dedup at 12× the minimal patch size. Check 4 (edit scope, limit 5×) failed it.
+  - Decision: keep the limit. The rewrite does fix the data, but CLAUDE.md asks for minimal fixes
+    at the source, and the limit is configurable and reported.
+
 ## 2026-12-12: Moved to a new Prime account (`itsroshanharry2`)
 
 **Why.** The original account's billing was suspended after three failed top-up attempts. The

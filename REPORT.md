@@ -206,13 +206,27 @@ k attempts succeed. False alarms are reported separately.
 - Medium is close to saturated for luna, as the probe predicted. Harder tiers are where strong
   models separate.
 
-### gpt-oss-20b (learnability band): not measured yet
+### gpt-6-luna, `test_hard`, 10 tasks × 2 attempts (difficulty curve)
+
+| Model | Tier | Fault tasks | pass@1 [95% CI] | pass@2 | pass^2 | Root cause | False alarms correct |
+|---|---|---|---|---|---|---|---|
+| gpt-6-luna | medium (80 models) | 18 | 0.93 [0.86, 0.99] | 0.99 | 0.87 | 0.94 | 8/8 |
+| gpt-6-luna | hard (200 models) | 9 | 0.78 [0.56, 1.00] | 0.89 | 0.67 | 0.83 | 2/2 |
+
+The medium row's pass@2 and pass^2 are computed from its 4 attempts per task.
+
+Success falls with size and depth.
+
+The hard-tier failures:
+- A one-word fallback bug that luna read and missed, twice.
+- A patch downstream of the root cause.
+- A correct-model rewrite at 12× the minimal patch size, failed by the edit-scope check.
+
+### gpt-oss-20b (learnability band): running
 
 A 3-task cost probe solved 3/3, but all three were `wrong_join_key`, the most visible fault (see
-the decision log), so it says nothing about the band. A 20-task run costs about $0.45 at $0.02 per
-attempt plus sandboxes, more than the balance left. A luna hard-tier run (10 × 2) was refused for
-low balance ($0.19). Still pending: the difficulty curve, the held-out split, and
-`bash` vs `lineage_tools`.
+the decision log), so it says nothing about the band. The 20 × 4 medium run is in progress. Still
+pending: the held-out split and `bash` vs `lineage_tools`.
 
 ## Costs
 
@@ -223,6 +237,8 @@ low balance ($0.19). Still pending: the difficulty curve, the held-out split, an
 | 2026-12-12 | Phase 4 hosted smoke: gpt-6-luna, `test_easy`, 5 × 1 | $0.0084 inference + ~$0.01 sandboxes |
 | 2026-12-12 | Phase 5 cost probe: gpt-oss-20b, `test_medium`, 3 × 1 (all `wrong_join_key`; see decision log) | $0.058 inference |
 | 2026-12-12 | Phase 5: gpt-6-luna, `test_medium`, 20 × 4 | $0.29 inference + ~$0.18 sandboxes ($0.08 of it the hosted runner) = ~$0.47 |
+| 2026-12-13 | New account: image re-push + 5-task luna smoke (`test_easy`) | ~$0.01 |
+| 2026-12-13 | Phase 5: gpt-6-luna, `test_hard`, 10 × 2 | $0.096 inference (+ sandboxes, read after billing settles) |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.
