@@ -48,8 +48,7 @@ class FillerConfig:
     band_labels: list[tuple[str, str]] = field(default_factory=lambda: [("large", "small"), ("high", "low"),
                                                                         ("premium", "standard")])
     entity: str = ""               # the domain's main "who" key (customer_id, account_id, ...)
-    recipe_weights: dict[str, float] = field(default_factory=lambda: {
-        "trend": 2, "cohort": 2.5, "funnel": 2, "mix": 2, "unit_economics": 2, "chain": 1})
+    recipe_weights: dict[str, float] = field(default_factory=dict)  # overrides DEFAULT_WEIGHTS
 
 
 def _cols(spec: ProjectSpec, model: str) -> list[Col]:
@@ -127,12 +126,14 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
             anchor = rng.choice(cfg.anchors)
             start = anchor.model
         room = n_models - len(spec.models)
-        weights = {r: w for r, w in cfg.recipe_weights.items() if RECIPE_SIZE[r] <= room}
+        weights = {r: w for r, w in {**DEFAULT_WEIGHTS, **cfg.recipe_weights}.items() if RECIPE_SIZE[r] <= room}
         order = (rng.choices(list(weights), list(weights.values()), k=len(weights) * 2) if weights else []) + ["chain"]
         recipe = next(r for r in order if r == "chain" or _feasible(spec, cfg, r, start, anchor))
         cur = start
         if recipe == "chain":
             steps = max(1, min(room - 1, rng.randint(1, 4)))
+        elif recipe in CONVERGING:
+            steps = 0
         else:
             spare = room - RECIPE_SIZE[recipe]
             steps = rng.choice([0, 1, 1, 2, 3]) if spare > 0 else 0
@@ -145,7 +146,7 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
             money_touched = money_touched or touched
             if len(spec.models) >= n_models - 1:
                 break
-        if len(spec.models) < n_models - (0 if recipe == "chain" else RECIPE_SIZE[recipe]) \
+        if recipe not in CONVERGING and len(spec.models) < n_models - (0 if recipe == "chain" else RECIPE_SIZE[recipe]) \
                 and rng.random() < 0.3 * fanout:
             cur = _dim_join(spec, cur, anchor, rng)
         if cur != start:
@@ -273,7 +274,11 @@ def _chain_mart(spec, cur, anchor, rng, n_models) -> str | None:
 # ---------------------------------------------------------------------- analysis recipes
 # Each recipe adds 1-3 models ending in a mart, carries its own fault sites, and returns the mart's
 # name, or None when its names are taken. `_feasible` checks the column roles it needs.
-RECIPE_SIZE = {"trend": 3, "cohort": 3, "funnel": 3, "mix": 2, "unit_economics": 1, "chain": 2}
+RECIPE_SIZE = {"trend": 3, "cohort": 3, "funnel": 3, "mix": 2, "unit_economics": 1, "chain": 2,
+               "entity_360": 2, "kpi_board": 2}
+CONVERGING = {"entity_360", "kpi_board"}  # join several existing branches instead of extending one
+DEFAULT_WEIGHTS = {"trend": 2, "cohort": 2.5, "funnel": 2, "mix": 2, "unit_economics": 2, "chain": 1,
+                   "entity_360": 1.5, "kpi_board": 1.5}
 PER = {"clicks": "click", "impressions": "impression", "units": "unit", "quantity": "unit", "weight_kg": "kg",
        "n_conversions": "conversion", "seats": "seat"}
 
@@ -300,6 +305,10 @@ def _feasible(spec, cfg, recipe, model, anchor) -> bool:
         return money and bool(_str_cats(cols))
     if recipe == "unit_economics":
         return any(c.name in PER for c in cols) and money and bool(_str_cats(cols))
+    if recipe == "entity_360":
+        return len(_entity_sources(spec, cfg)) >= 2
+    if recipe == "kpi_board":
+        return len(_month_sources(spec)) >= 2
     return True
 
 
@@ -524,8 +533,86 @@ def _recipe_unit_economics(spec, cfg, cur, anchor, rng):
     return mart
 
 
+def _entity_sources(spec, cfg) -> list[str]:
+    """Models with one row per entity (summaries, first-activity tables): what a 360 view joins."""
+    return [n for n, m in spec.models.items() if m.grain == [cfg.entity] and m.layer == "intermediate"
+            and any(_role(c, "money", "count", "qty") for c in m.cols)]
+
+
+def _month_sources(spec) -> list[str]:
+    """Monthly series without a category (one row per month): what a KPI board joins."""
+    return [n for n, m in spec.models.items() if len(m.grain) == 1 and m.col(m.grain[0]).kind == "date"
+            and m.grain[0].endswith("_month") and any(_role(c, "money") for c in m.cols)]
+
+
+def _src_tag(name: str, e: str = "") -> str:
+    t = name.removeprefix("int_")
+    t = t.removeprefix(f"{e}_") if e else t
+    for suf in ("_summary", "_monthly"):
+        t = t.removesuffix(suf)
+    return t.removeprefix("first_") or "base"
+
+
+def _converge(spec, rng, name, layer, srcs, keys, e=""):
+    """Left-join `srcs` on their key columns (keys[i] is srcs[i]'s key), two at a time. Measures of the
+    joined sources are coalesced to 0 (no activity there); colliding names get the source's tag."""
+    seen: dict[str, int] = {}
+    for sname in srcs:
+        for c in spec.models[sname].cols:
+            seen[c.name] = seen.get(c.name, 0) + 1
+    out_name = lambda sname, c: c if seen[c] == 1 or c in keys else f"{_src_tag(sname, e)}_{c}"  # noqa: E731
+    cur, cur_key = srcs[0], keys[0]
+    for i, (b, bkey) in enumerate(zip(srcs[1:], keys[1:]), start=1):
+        last = i == len(srcs) - 1
+        target = name if last else f"{name}_base"
+        acols = _cols(spec, cur)
+        exprs = [E(c.name if cur != srcs[0] else out_name(cur, c.name), f"a.{c.name}", c.kind, c.role, [("a", c.name)])
+                 for c in acols]
+        sites = []
+        for c in _cols(spec, b):
+            if c.name == bkey:
+                continue
+            nm = out_name(b, c.name)
+            if _role(c, "money", "count", "qty") and c.kind in ("int", "dec"):
+                expr = f"coalesce(b.{c.name}, 0)"
+                exprs.append(E(nm, expr, c.kind, c.role, [("b", c.name)], [
+                    site("dropped_coalesce", expr, f"b.{c.name}", f"{nm} is NULL where {b} has no row")]))
+            else:
+                exprs.append(E(nm, f"b.{c.name}", c.kind, c.role, [("b", c.name)]))
+        ints = [c.name for c in acols if c.kind == "int" and c.name != cur_key and c.role != "period"]
+        if ints:
+            sites.append(site("wrong_join_key", f"on a.{cur_key} = b.{bkey}", f"on a.{ints[0]} = b.{bkey}",
+                              f"{b} joined on {ints[0]}"))
+        spec.join(target, layer if last else "intermediate", (cur, "a"), (b, "b"), [(cur_key, bkey)], exprs,
+                  how="left", sites=sites)
+        cur = target
+    return name
+
+
+def _recipe_entity_360(spec, cfg, cur, anchor, rng):
+    """A 360 view: one row per entity, joining several per-entity summaries from different branches."""
+    srcs = rng.sample(_entity_sources(spec, cfg), min(rng.choice([2, 3]), len(_entity_sources(spec, cfg))))
+    e = cfg.entity.removesuffix("_id")
+    tags = [_src_tag(x, e) for x in srcs]
+    mart = _pick_name(spec, rng, [(e, "360"), (e, "health_overview"), (e, "profile")], ["_".join(tags[:2])] + tags)
+    if not mart or (len(srcs) > 2 and f"{mart}_base" in spec.models):
+        return None
+    return _converge(spec, rng, mart, "marts", srcs, [cfg.entity] * len(srcs), e)
+
+
+def _recipe_kpi_board(spec, cfg, cur, anchor, rng):
+    """Monthly KPI board: several monthly series from different branches, side by side per month."""
+    srcs = rng.sample(_month_sources(spec), min(rng.choice([2, 3]), len(_month_sources(spec))))
+    tags = [_src_tag(x) for x in srcs]
+    mart = _pick_name(spec, rng, [("monthly", "kpis"), ("monthly", "business_review"), ("kpi", "board_monthly")],
+                      ["_".join(tags[:2])] + tags)
+    if not mart or (len(srcs) > 2 and f"{mart}_base" in spec.models):
+        return None
+    return _converge(spec, rng, mart, "marts", srcs, [spec.models[x].grain[0] for x in srcs])
+
+
 RECIPES = {"trend": _recipe_trend, "cohort": _recipe_cohort, "funnel": _recipe_funnel, "mix": _recipe_mix,
-           "unit_economics": _recipe_unit_economics}
+           "unit_economics": _recipe_unit_economics, "entity_360": _recipe_entity_360, "kpi_board": _recipe_kpi_board}
 
 
 def _uniq_col(cols: list[Col], base: str, alternatives: list[str] = ()) -> str:
