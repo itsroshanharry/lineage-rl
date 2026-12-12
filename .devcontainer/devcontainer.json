@@ -5,5 +5,7 @@
     "ghcr.io/devcontainers/features/sshd:1": { "version": "latest" },
     "ghcr.io/devcontainers/features/docker-in-docker:2": { "version": "latest", "moby": false }
   },
+  "onCreateCommand": "sudo ip link set eth0 mtu 1400 || true",
+  "postStartCommand": "sudo ip link set eth0 mtu 1400 || true",
   "postCreateCommand": "pip install --user uv==0.13.8 && ~/.local/bin/uv sync"
 }

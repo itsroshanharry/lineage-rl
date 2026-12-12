@@ -66,18 +66,20 @@ def main() -> int:
     traces = list(out.rglob("traces.jsonl"))
     ok = res.returncode == 0 and bool(traces)
     for tp in traces:
-        for line in open(tp):
-            tr = json.loads(line)
+        episodes = [json.loads(line) for line in open(tp)]
+        ok = ok and all(not ep.get("errors") for ep in episodes)
+        for tr in (t for ep in episodes for t in ep.get("traces", [])):  # one line per episode, traces inside
             info = tr.get("info", {})
             g = info.get("grade", {})
-            print(json.dumps({"task": (tr.get("task") or {}).get("data", {}).get("id"), "reward": tr.get("rewards"),
+            print(json.dumps({"task": (tr.get("task") or {}).get("data", {}).get("id"), "reward": tr.get("reward"),
                               "metrics": tr.get("metrics"), "first_failing_check": g.get("first_failing_check"),
                               "graded_in_fresh_sandbox": info.get("graded_in_fresh_sandbox"),
                               "submission": info.get("submission"),
                               "edits": list((info.get("lrl_workspace") or {}).get("model_edits", {})),
                               "violations": (info.get("lrl_workspace") or {}).get("violations"),
                               "setup_seconds": info.get("setup_seconds"), "errors": tr.get("errors"),
-                              "stop_condition": tr.get("stop_condition"), "turns": info.get("turns_used")},
+                              "stop_condition": tr.get("stop_condition"), "turns": info.get("turns_used"),
+                              "graded_source": info.get("graded_source"), "timing": tr.get("timing")},
                              indent=1, default=str))
             ok = ok and not tr.get("errors") and g.get("success") == 1.0
     print("E2E", "PASS" if ok else "FAIL", out)
