@@ -62,7 +62,14 @@ OPERATORS = {
     "truncating_cast": _op(r"\bsum\(\s*([\w.]+)\s*\)", r"sum(cast(\1 as integer))"),
     # join on a.k = b.k and a.s = b.s -> drop the second predicate: wrong join key (partial key)
     "wrong_join_key": _op(r"(\bon\s+[\w.]+\s*=\s*[\w.]+)\s+and\s+[\w.]+\s*=\s*[\w.]+", r"\1"),
+    # soft-delete filter with the wrong fallback: rows whose deleted flag is NULL are dropped
+    "wrong_fallback_soft_delete": _op(r"coalesce\(\s*(_fivetran_deleted|is_deleted|_deleted)\s*,\s*false\s*\)",
+                                      r"coalesce(\1, true)"),
+    # a bare money/quantity column passed through a staging select gets truncated to an integer
+    "truncating_cast_staging": _op(r"^(\s*)(\w*(?:amount|balance|price|rate|quantity|total)\w*)(\s*,?\s*)$",
+                                   r"\1cast(\2 as integer) as \2\3"),
 }
+_JINJA = re.compile(r"\{\{.*?\}\}")
 
 
 # ---------------------------------------------------------------------- dbt helpers
@@ -147,6 +154,15 @@ def main() -> int:
 
     t0 = time.time()
     r = dbt(work, "run")
+    if r.returncode:  # models that only compiled as ephemerals (inlined CTEs) go back to ephemeral
+        failed = sorted(set(re.findall(r"in model (\w+) \((models/[^)]+\.sql)\)", r.stdout)))
+        for name, rel in failed:
+            f = work / rel
+            f.write_text("{{ config(materialized='ephemeral') }}\n" + f.read_text())
+        if failed:
+            print(f"kept ephemeral (fail when materialised): {[n for n, _ in failed]}", flush=True)
+            shutil.copy2(pristine_db, db_path(work))
+            r = dbt(work, "run")
     if r.returncode:
         print(r.stdout[-3000:])
         print("clean build failed; disable the failing models first")
@@ -163,11 +179,12 @@ def main() -> int:
     for m, v in models.items():
         lines = (work / v["path"]).read_text().splitlines(keepends=True)
         for i, line in enumerate(lines):
-            if line.lstrip().startswith("--") or "{{" in line or "{%" in line:
+            if line.lstrip().startswith(("--", "/*", "*")) or "{%" in line or line.count("{{") != line.count("}}"):
                 continue
             for ft, op in OPERATORS.items():
                 bad = op(line)
-                if bad is not None:
+                # never touch Jinja: the expressions inside {{ }} must be unchanged
+                if bad is not None and _JINJA.findall(bad) == _JINJA.findall(line):
                     sites.append(dict(model=m, path=v["path"], line=i, fault_type=ft, faulty=bad, original=line))
     rng = random.Random(a.seed)
     rng.shuffle(sites)
