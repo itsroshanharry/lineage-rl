@@ -2,6 +2,20 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: sqlglot lineage cross-check
+
+- **What it does.** `tests/sqlglot_crosscheck.py` compares, for every column of every model, the
+  generator's direct parents with the leaves sqlglot 30.40.0 traces through the rendered SQL.
+- **Result** (3 templates × structure seed 1, n_models=80, fanout 2, suspects 2): 1,523/1,523
+  columns agree, with 0 disagreements.
+- **Checked that the agreement is not vacuous:**
+  - 428/450 columns (ad_spend) have non-empty lineage;
+  - sqlglot resolves the multi-source columns, e.g. `coalesce(report_date, date_start)`, and
+    traces through left joins and CTE-free aggregates;
+  - a deliberately wrong lineage entry (`date_stop`) is flagged as a disagreement.
+- **Why the probe's 5 disagreements (literals, `count(*)`) are gone.** The IR records no parent for
+  those columns, and that is what sqlglot reports as well.
+
 ## 2026-12-12: Template 3, `ad_spend`; Linux parity on all three templates
 
 - **`ad_spend`.** Campaigns (SCD); Google spend in micros; Meta spend with an API v2 migration
