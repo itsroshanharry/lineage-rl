@@ -123,6 +123,23 @@ harness locally, then once in a Prime sandbox (ask before spending).
 Grader script, isolated scoring, audits (≥ 15 cheats), and a soak test of 500 correct + 500
 wrong fixes in the Codespace. Grading time per tier is measured.
 
+### Phase 3.5: Realism of large projects (added 2026-12-12, before Phase 4 fixes the test splits)
+The models that pad a project from its ~20-model core up to 300 come from a few generic steps
+(score, band, flag, rank), so large projects read as repetitive. Risks: the "too big to read at
+once" pitch looks synthetic, and a model can learn the generator's habits instead of debugging.
+1. **Richer filler, per domain.** Add step patterns analysts actually build: cohort, funnel,
+   retention and snapshot-style models, written per domain (SaaS: churn by plan, MRR movements;
+   e-commerce: repeat-purchase rate, basket size; ad spend: CPA by channel, conversion funnel),
+   with business-like names and varied branch shapes. Each pattern carries its own fault sites
+   (wrong date window, wrong cohort key, funnel double counting). Rerun the self-checks, the
+   1,000-task exit run and the audits afterwards.
+2. **Does padding matter?** At the same fault depth, compare core-only projects with padded ones.
+   This is free with the scripted checks; with a model it is part of the Phase 5 difficulty curve.
+   If scores barely move with size, report that the padding is noise.
+3. **A real-project check** (moved forward from Phase 6, when the budget allows): plant faults in
+   1–2 real open-source dbt projects (licences checked) and compare against the synthetic tiers.
+4. State the limitation plainly in the README's "Scope and caveats".
+
 ### Phase 4: Package
 `load_environment`/taskset with splits `train` (infinite), `test` (held-out template and fault
 types), and `test_easy`/`test_medium`/`test_hard`. Then `vf-validate`, a private Hub push and a
