@@ -6,8 +6,15 @@ Newest first. Every keep, drop and fix decision, with its reason.
 
 **Run.** Hosted eval `z6imitius446nyxbqlw7mlvw`, Hub 0.0.3 (stratified order), temperature 1.0,
 max_tokens 8192, 40 turns. 80 attempts, 0 errors, 17 minutes wall time.
-- **Cost:** $0.29 inference, about $0.0036 per attempt. Medium tasks are about 2× the easy-tier
-  smoke run per attempt. Sandbox billing was about $0.001. Wallet $0.66 → $0.38.
+- **Cost: about $0.47 in total** (wallet $0.66 → $0.19).
+  - Inference was $0.29, about $0.0036 per attempt. Medium tasks are about 2× the easy-tier
+    smoke run per attempt.
+  - Sandboxes were about $0.18. They are billed in about 150 rows that arrive minutes after the
+    run, so the first wallet reading ($0.38) under-counted, and I logged it wrong at first.
+  - The hosted-eval runner sandbox alone was $0.08 for 17 minutes. Agent and grading sandboxes
+    were $0.0002–0.006 each.
+  - All in, about $0.006 per attempt.
+  - **Lesson:** read the wallet a few minutes after a run, never right at completion.
 - Fault tasks (18): **pass@1 0.93 [0.86, 0.99]**, pass@4 1.00, pass^4 0.78 [0.56, 0.94].
   - Root cause named correctly in 0.94 of attempts.
   - Evidence recall 0.99; unsupported-correct 0.00.
@@ -39,8 +46,10 @@ grader exists to catch:
 - Medium is close to saturated for luna, as the probe predicted (about 96% on probe-sized tasks).
   Strong models need the hard tier or harder settings.
 - Learnability for a small model is still unmeasured. The gpt-oss-20b probe (3/3, all
-  `wrong_join_key`) is too small and too narrow to use. A 20-task 20b run costs about $0.40 at
-  $0.02 per attempt, which is more than the $0.38 left.
+  `wrong_join_key`) is too small and too narrow to use. A 20-task 20b run costs about $0.45
+  ($0.02 per attempt for inference, plus sandboxes).
+- **Hard-tier luna run (10 × 2) refused:** "Payment required" at a $0.19 balance. Hosted evals
+  appear to need more balance than that to start. Blocked until a top-up.
 
 ## 2026-12-12: gpt-oss-20b cost probe; fixed splits now served in stratified order
 

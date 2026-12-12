@@ -209,8 +209,9 @@ k attempts succeed. False alarms are reported separately.
 ### gpt-oss-20b (learnability band): not measured yet
 
 A 3-task cost probe solved 3/3, but all three were `wrong_join_key`, the most visible fault (see
-the decision log), so it says nothing about the band. A 20-task run costs about $0.40 at $0.02 per
-attempt, more than the balance left. Still pending: the difficulty curve, the held-out split, and
+the decision log), so it says nothing about the band. A 20-task run costs about $0.45 at $0.02 per
+attempt plus sandboxes, more than the balance left. A luna hard-tier run (10 × 2) was refused for
+low balance ($0.19). Still pending: the difficulty curve, the held-out split, and
 `bash` vs `lineage_tools`.
 
 ## Costs
@@ -221,7 +222,7 @@ attempt, more than the balance left. Still pending: the difficulty curve, the he
 | 2026-12-12 | Pre-baked sandbox image upload (232 MB compressed; storage $0.10/GiB/month) | $0.0007 |
 | 2026-12-12 | Phase 4 hosted smoke: gpt-6-luna, `test_easy`, 5 × 1 | $0.0084 inference + ~$0.01 sandboxes |
 | 2026-12-12 | Phase 5 cost probe: gpt-oss-20b, `test_medium`, 3 × 1 (all `wrong_join_key`; see decision log) | $0.058 inference |
-| 2026-12-12 | Phase 5: gpt-6-luna, `test_medium`, 20 × 4 | $0.29 inference + ~$0.001 sandboxes |
+| 2026-12-12 | Phase 5: gpt-6-luna, `test_medium`, 20 × 4 | $0.29 inference + ~$0.18 sandboxes ($0.08 of it the hosted runner) = ~$0.47 |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.
