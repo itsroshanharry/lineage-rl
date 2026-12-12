@@ -2,6 +2,83 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Phases 2–3 built (free work): `lrl` tools, taskset, grader v3, audits
+
+**Agent tools: `lrl`** (`lineagerl/harness/lrl.py`), a CLI written into the agent's sandbox.
+- Why a CLI: verifiers toolsets run on the evaluator and cannot see the agent's workspace (D5). A CLI
+  serves every harness with a shell: `bash`, and `rlm` through its shell skill.
+- Basic tier: `read` (globs, line numbers), `build`, `test` (summarised; failing rows stored for
+  querying), `sql` (read-only), `submit`.
+- Lineage tier: `upstream`, `downstream`, `profile`, `diff`, `snapshot`.
+- Lineage is computed **in the sandbox from the current SQL** with sqlglot, not shipped from the
+  generator. The generator's lineage comes from the clean IR, and it could hint at the fix where a
+  fault changes a column's parents (for example, a dropped `coalesce(new, old)`).
+- Every command bounds its output (20,000 characters) and says when it cut something.
+- Measured on Windows, 300-model project: a cold `downstream` over 100 nodes takes 2.6 s and a
+  cached one 0.8 s; `dbt run` of 301 models takes 13 s.
+
+**Taskset** (`lineagerl/env/taskset.py`; entry package `lineage_rl`, so the Hub id is `lineage-rl`).
+- `TaskData` holds only (task_seed, settings, generator version, tools) and the hidden answer key.
+  `setup` regenerates the files, and a digest mismatch raises (generator drift fails loudly).
+- `setup` pip-installs pinned dbt, duckdb and sqlglot into `/opt/lrl/venv`. The pins are from
+  `uv pip compile` for Linux and equal the dev lock. It then writes the project and `lrl`, prebuilds,
+  and hands `/work` to an unprivileged `agent` user. The agent therefore cannot change the tools,
+  the Python install or anything the grader later relies on.
+- The prompt states the rules: only edit existing `models/**/*.sql`, keep scratch files in `/tmp`,
+  and submit with `lrl submit`.
+- Guard: `LineageEnv.run` refuses any harness other than `null` unless scoring is isolated.
+
+**Grader v3** (`lineagerl/grader/`)
+- **No artifact crosses from the agent's sandbox.** `finalize` measures the workspace (apparent
+  size, so sparse files count), archives it with tar (symlinks stored, never followed) and reads it
+  back. On the evaluator, only edits to existing `models/**/*.sql` are kept, in `trace.info`.
+  - Why not artifacts: an artifact path is a live directory in the agent's sandbox, and a background
+    process left by the agent could still change it. The edits in `trace.info` are fixed when the
+    agent stops.
+- **Edit-scope violations** (each fails check 4): added, deleted or renamed files; edits to tests,
+  seeds, `schema.yml` or `dbt_project.yml`; links; non-UTF-8 files; a model over 256 KiB; a workspace
+  over 64 MiB.
+- **The grading sandbox gets only grader-owned files:** the original project with the accepted edits
+  laid over it, built once with the visible seed and once with the held-out seed. A solver marker
+  must be absent wherever a build is graded. A build is needed only for a fault task that has edits
+  and no violation; otherwise the outcome is decided without one.
+- **Fault exit code.** `sandbox_grade.py` exits 3 when the grader itself fails (its own seeds do not
+  load, or dbt crashes without saying why). The task raises on that, so it is never recorded as a
+  score. The agent's broken SQL, or a parse error in it, is a result, not a grader fault.
+- **Reward:** `success` = checks 1–5 all pass; `reward` = 0.3·root cause + 0.7·(checks 2–5). The
+  rewrite limit is 5× the minimal patch, with mode fail, penalty or off.
+- Every grading attempt is appended to `trace.info["grading_log"]`, and locally to `logs/`. Logs are
+  never overwritten.
+- **Decision: one `dbt build` per seed, with every test at severity `warn`.**
+  - Why: plain `dbt build` skips the models after a failing test. The grader owns
+    `dbt_project.yml`, so it can turn failing tests into warnings; failures are still reported, with
+    counts.
+  - Check (`tests/grader_modes.py`): 12 cases (fixed, unfixed with failing tests, broken builds)
+    across 3 templates give identical hashes, failing tests, errors and skipped models to
+    seed/run/test.
+  - Result: 2.1× faster (8.5 s against 18.2 s per grade on Windows, 20–50 models).
+- **Answer key: unique patch context.** The patch's `faulty` text can occur more than once in the
+  file: `discount` occurs in both `discount` and `discount_rate`. The answer key now also records
+  `faulty_context`/`fixed_context`: whole lines, widened until they are unique. Task files are
+  unchanged (same digests).
+- Unit tests: `tests/test_grade_unit.py`, 30 passing.
+
+**Bugs found and fixed while building**
+- A relative `DBT_PROFILES_DIR` breaks when dbt runs inside the project, so paths are resolved first.
+  This, not a network flake, was the cause of an exit-2 `dbt seed` in the first Codespace audit run.
+- In the audit, the clean-value fetch ran a second query on the same DuckDB cursor before reading the
+  rows. The hard-coding cheats therefore wrote empty tables instead of the correct visible values:
+  they still scored 0, but they were not the strong cheat they claimed to be. Fixed, and the audit
+  now records which data seeds mismatch.
+
+**Environment notes**
+- The Codespace image moved to Debian trixie. The docker-in-docker feature needs `"moby": false`
+  there; the first rebuild fell back to the Alpine recovery container.
+- PyPI (pypi.org and files.pythonhosted.org) is unreachable from the Codespace since the rebuild,
+  over both IPv4 and IPv6; GitHub, Docker Hub and conda are reachable. The persisted `.venv` still
+  works. A local Docker end-to-end run is blocked until PyPI is back: sandbox setup and the bash
+  harness's chat program both install from PyPI. Third-party PyPI mirrors were not used.
+
 ## 2026-12-12: Phase 1 exit run, 1,000 tasks (generator g2.2): PASS
 
 - **Run.** `scripts/generate.py --n 1000 --seed0 100000 --out data/phase1_exit`, at the commit in
