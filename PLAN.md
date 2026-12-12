@@ -155,6 +155,22 @@ types), and `test_easy`/`test_medium`/`test_hard`. Then `vf-validate`, a private
 Ask before every paid run, with a cost estimate. gpt-oss-20b and gpt-6-luna, then the
 difficulty curve and the harness comparison.
 
+**Cost estimate (2026-12-12).** Prices from `prime inference models`: gpt-oss-20b $0.20 in /
+$0.30 out per 1M tokens; gpt-6-luna $0.10 / $0.50. In the probe, a gpt-oss-20b run with
+`read_files` and 40 turns cost about $0.05, and a luna run about $0.005; medium-tier projects are
+about 4× larger, so expect roughly $0.05–0.10 (20b) and $0.01–0.02 (luna) per run. Sandboxes add
+about $0.0025 per task.
+
+| Run | Runs | 20b | luna |
+|---|---|---|---|
+| Hosted smoke test (Phase 4) | 5 | $0.25–0.50 | $0.05–0.10 |
+| Medium tier, 20 × 4 | 80 | $4–8 | $0.8–1.6 |
+| Difficulty curve, 3 tiers × 10 × 2 | 60 | $3–6 | $0.6–1.2 |
+| Held-out split, 20 × 2 | 40 | $2–4 | $0.4–0.8 |
+
+The wallet holds $0.76, so the full Phase 5 plan needs about $10–20 more. With the current wallet,
+only the luna smoke test and a few single 20b runs fit.
+
 ## Settled with the owner (2026-12-11)
 1. **Repo and Codespace.** Development Linux work uses the private repo `itsroshanharry/lineage-rl`
    and a Codespace on it.
