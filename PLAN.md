@@ -171,6 +171,12 @@ about $0.0025 per task.
 The wallet holds $0.76, so the full Phase 5 plan needs about $10–20 more. With the current wallet,
 only the luna smoke test and a few single 20b runs fit.
 
+**Update after the hosted smoke test (2026-12-12).** On `test_easy`, gpt-6-luna used about 35k tokens
+and cost **about $0.002 a run** ($0.0084 for 5), roughly 5× under the estimate above. Luna rows in
+the table are therefore about $0.15–0.35 for the medium tier and $0.1–0.25 for the difficulty curve.
+gpt-oss-20b has not been measured on this environment; the probe's $0.05 a run stays the planning
+figure until a 2–3 run measurement replaces it.
+
 ## Revision (2026-12-12): related work, pre-baked image, evidence paths, real projects
 
 Proposed after reviewing related work. Not yet approved by the owner.
