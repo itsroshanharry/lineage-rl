@@ -2,6 +2,48 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Real projects (R4): faults plant cleanly, but stay shallow
+
+**Tools.**
+- `scripts/real_faults.py` plants one-line faults in a real project's `models/`. It keeps a fault
+  only if it compiles, changes the model's own table and changes at least one mart, and it derives
+  the faulty columns from data.
+  - Ephemeral project models become tables so the root-cause table can be graded. Two Shopify
+    models that only compile inlined stay ephemeral.
+- `scripts/real_absorb.py` moves a vendored `*_source` staging package into `models/staging/`:
+  macros, vars, and docs blocks minus duplicates. The staging layer can then hold faults too. Both
+  absorbed projects build: QuickBooks 100 models, Shopify 82 (94 after absorbing).
+- `scripts/real_heldout.py` derives a held-out database from the source one:
+  - keeps a seeded 85% of each table's rows;
+  - scales non-key measures ×0.8–1.25 per row;
+  - sets 3% of them to NULL.
+  - It is deterministic; checked on a toy table.
+
+**Results** (80 sites tried per project, after absorbing; before absorbing: QuickBooks 8 of 8 viable,
+Shopify 12 of 60):
+
+| Project | Viable | Fault types | Farthest changed mart from the root cause | Root-cause models |
+|---|---|---|---|---|
+| QuickBooks | 10 / 80 | dropped coalesce 6, reversed CASE 2, staging truncating cast 2 | 0: 4, 1: 6 | 4 |
+| Shopify | 15 / 80 | dropped coalesce 6, reversed CASE 4, soft-delete fallback 3, count distinct 1, truncating cast 1 | 0: 9, 1: 5, 2: 1 | 7 (3 in staging) |
+
+- **Most sites change nothing** (120 of 160 "root unchanged"). The sample data has whole-number
+  amounts, so a truncating cast is invisible, and the soft-delete flags are rarely NULL.
+- **Real faults are shallow:** at most 2 layers from root cause to mart. Fivetran projects are
+  wide, not deep. Staging feeds marts through one intermediate at most, and almost every viable
+  fault changes exactly one mart.
+
+**Decision.** Real projects become a small, eval-only realism set (`test_real`, about 20 tasks from
+these 25 faults) at shallow depth. They do not become a difficulty tier.
+- The synthetic generator stays the source of depth and size. The README will say plainly that the
+  real-project tasks are shallower than `test_medium`.
+- Remaining work, not free of risk:
+  - the taskset and grader must take a DuckDB source file instead of seed CSVs, for both seeds;
+  - the symptom writer must work on any mart;
+  - the data's licence must be settled before the databases are redistributed. No licence beyond
+    the Spider2 repo's MIT was found, so the tasks may need to fetch the data at setup instead of
+    shipping it.
+
 ## 2026-12-12: Phase 4 exit: Hub push (private) and a 5-task hosted eval with 0 infrastructure errors: PASS
 
 **Push.**
