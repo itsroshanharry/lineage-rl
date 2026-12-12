@@ -12,3 +12,4 @@ dbt_packages/
 CLAUDE.md
 data/
 dist/
+outputs/
