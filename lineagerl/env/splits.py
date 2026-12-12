@@ -72,6 +72,27 @@ def candidates(split: str):
         i += 1
 
 
+def stratified(entries: list[dict]) -> list[dict]:
+    """Serve a fixed split round-robin over fault types (false alarms are one more group), rotating the
+    template from one pick to the next. Hosted evals take the first n tasks, so any prefix must be a fair
+    sample: in manifest order the first 20 test_medium tasks held 6 of 11 fault types and 5 false alarms.
+    Deterministic: the same manifest always gives the same order."""
+    groups: dict[str, list[dict]] = {}
+    for e in entries:
+        groups.setdefault(e["settings"].get("fault_type") or "no_fault", []).append(e)
+    templates = list(dict.fromkeys(e["settings"]["template"] for e in entries))
+    out, queues, pick = [], list(groups.values()), 0
+    while any(queues):
+        for q in queues:
+            if not q:
+                continue
+            want = templates[pick % len(templates)]
+            j = next((k for k, e in enumerate(q) if e["settings"]["template"] == want), 0)
+            out.append(q.pop(j))
+            pick += 1
+    return out
+
+
 def manifest(split: str) -> dict:
     path = files("lineagerl").joinpath(f"env/manifests/{split}.json")
     if not path.is_file():

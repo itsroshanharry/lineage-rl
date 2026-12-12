@@ -462,7 +462,7 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
         if m["generator_version"] != GENERATOR_VERSION:
             raise ValueError(f"split {split!r} was built with generator {m['generator_version']}, this is "
                              f"{GENERATOR_VERSION}: rebuild its manifest on purpose (scripts/make_splits.py)")
-        for e in m["tasks"]:
+        for e in SP.stratified(m["tasks"]):
             t = generate_task(e["task_seed"], Settings(**e["settings"]))
             if t["answer"]["original_digest"] != e["digest"]:
                 raise ValueError(f"{split}/{e['id']}: regenerated task differs from the manifest (generator drift)")

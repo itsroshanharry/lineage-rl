@@ -162,7 +162,7 @@ Reference fix, full grading path (both seeds), Linux Codespace with 2 cores, 3 t
 
 Under the 30 s target up to 200 models. dbt start-up is about 10 s; each model adds about 0.07 s.
 
-## Phase 4: packaging (in progress)
+## Phase 4: packaging
 
 - `load_environment` and the taskset are built on verifiers v1 (0.5.1).
 - Splits: `train` (endless, train templates and 10 train fault types); `test` (60 tasks: 30 on the
@@ -177,7 +177,14 @@ Under the 30 s target up to 200 models. dbt start-up is about 10 s; each model a
 | `test_hard` | 45 / 5 | 200 | 33 |
 | `test` | 58 / 2 | 51 | 16 |
 
-Remaining: `vf-validate` on the fixed splits, a private Hub push, and a 5-task hosted eval.
+- Fixed splits are served round-robin over fault types, with the template rotating on each pick.
+  Hosted evals take the first n tasks, and in manifest order the first 20 `test_medium` tasks
+  missed 4 of 11 fault types and were 25% false alarms.
+- `vf-validate` (Docker, -n 3) on `test_easy`, `test` and `test_medium`: valid_rate 1.0 (reference
+  scores 1, no-op scores 0).
+- Pushed to the Hub as a private environment. A hosted 5-task eval (gpt-6-luna, `test_easy`) ran
+  with 0 infrastructure errors: success 4/5, root cause 5/5. The one failure was graded correctly:
+  the model deleted an off-by-one date filter instead of fixing it. **Phase 4 exit met.**
 
 ## Phase 5: baselines
 
@@ -190,6 +197,9 @@ difficulty curve (10 tasks per tier × 2), the held-out split if the budget allo
 | Date | Run | Cost |
 |---|---|---|
 | 2026-12-12 | Phase 2 exit: 1 task in a Prime sandbox, scripted model (agent + grading sandbox) | $0.0025 |
+| 2026-12-12 | Pre-baked sandbox image upload (232 MB compressed; storage $0.10/GiB/month) | $0.0007 |
+| 2026-12-12 | Phase 4 hosted smoke: gpt-6-luna, `test_easy`, 5 × 1 | $0.0084 inference + ~$0.01 sandboxes |
+| 2026-12-12 | Phase 5 cost probe: gpt-oss-20b, `test_medium`, 3 × 1 (all `wrong_join_key`; see decision log) | $0.058 inference |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.

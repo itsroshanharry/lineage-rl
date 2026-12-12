@@ -2,6 +2,38 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: gpt-oss-20b cost probe; fixed splits now served in stratified order
+
+**Run.** Hosted eval `pn2tgggfni0cuxrg8td5xo2m`: gpt-oss-20b, `test_medium`, 3 tasks × 1 attempt,
+temperature 1.0, max_tokens 8192, Hub 0.0.2. 0 errors.
+- Success 3/3. Turns 12, 17 and 38. Evidence recall 1.0 on all three.
+- **Cost: $0.058 inference** (per trace $0.0078, $0.0103, $0.0396), about **$0.02 per attempt**.
+  That is about 10× luna's $0.0017 per attempt in the smoke run: 20b reasons longer and takes more
+  turns. Sandbox billing was too small to show beside it. Wallet $0.72 → $0.66.
+
+**Why 3/3 is not a learnability number.** All three tasks were `wrong_join_key`.
+- The hosted eval takes the first n tasks, and the manifests are in candidate order, which cycles
+  fault types in blocks. In that order the first 20 `test_medium` tasks held 6 of 11 fault types
+  and 5 false alarms (25%), and `dropped_coalesce`, `schema_change_mishandled`,
+  `wrong_aggregation_grain` and `reversed_case_branch` were missing.
+- **Fix:** `splits.stratified()` serves a fixed split round-robin over fault types (false alarms
+  are one group), rotating the template on each pick. Now the first 20 of every tier hold all 11
+  groups, 1–2 each, and templates 7/7/6. Deterministic. Task ids and digests are unchanged; only
+  the serving order changed.
+  - `test` stays logistics-heavy in any prefix (17 of the first 20) by design: its train fault
+    types exist only on the held-out logistics template.
+- After the change: 36 unit tests pass and `vf-validate` on `test_medium` -n 3 is valid_rate 1.0
+  (Codespace, Docker, local copy of the baked image).
+  - Docker cannot pull `prime/...` images, so local Docker runs need `--taskset.image`, as the
+    README says.
+
+**Observation, kept and not acted on.** `wrong_join_key` swaps in the first integer column
+(`on a.clicks = d.campaign_id`, `on i.order_id = p.product_id`). That mismatch is visible on a
+read once the agent reaches the model. The agent still has to trace 4–5 layers to get there,
+which is the skill being tested. Decision: no operator change on n=3. The per-fault-type pass
+rates from the baselines will decide whether it needs a subtler variant (for example a same-named
+but wrong-grain key).
+
 ## 2026-12-12: Real projects (R4): faults plant cleanly, but stay shallow
 
 **Tools.**
