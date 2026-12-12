@@ -46,6 +46,11 @@ def archive(workspace: Path, project: str) -> bytes:
     return buf.getvalue()
 
 
+def _read_submission(workspace: Path) -> str | None:
+    p = workspace / "submission.json"
+    return p.read_text() if p.is_file() and not p.is_symlink() else None
+
+
 def write_workspace(task: dict, workspace: Path) -> None:
     shutil.rmtree(workspace, ignore_errors=True)
     for rel, text in task["files"].items():
@@ -77,7 +82,12 @@ def grade_workspace(task: dict, workspace: Path, work: Path, dbt: str, cfg: G.Gr
                     log_dir: Path | None = None) -> dict:
     t0 = time.time()
     files, answer = task["files"], task["answer"]
-    ws = G.collect_workspace(archive(workspace, project_name(files)), files, project_name(files))
+    data = archive(workspace, project_name(files))
+    too_big = len(data) > G.MAX_ARCHIVE_BYTES  # the sandbox refuses to read an archive this large
+    ws = G.collect_workspace(None if too_big else data, files, project_name(files))
+    if too_big:
+        ws["violations"] = [{"kind": "workspace_too_large", "path": f"{len(data)} bytes"}]
+        ws["submission_raw"] = _read_submission(workspace)
     sub = G.parse_submission(ws.pop("submission_raw"))
     results = None
     if G.needs_build(answer, sub, ws):

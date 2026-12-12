@@ -47,7 +47,7 @@ PY, DBT = f"{VENV}/bin/python", f"{VENV}/bin/dbt"
 GRADE_DIR = "/opt/lrl-grade"
 SOLVER_MARKER = "/opt/lrl-solver-sandbox"  # written as root in the agent's sandbox after the agent stops
 AGENT_USER = "agent"
-MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+MAX_ARCHIVE_BYTES = G.MAX_ARCHIVE_BYTES
 
 LRL = files("lineagerl").joinpath("harness/lrl.py").read_bytes()
 REQUIREMENTS = files("lineagerl").joinpath("harness/requirements-sandbox.txt").read_bytes()
@@ -203,19 +203,29 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
         await runtime.write(SOLVER_MARKER, b"1")
         ex = " ".join(f"--exclude=project/{x}" for x in ("target", "logs", f"{name}.duckdb", f"{name}.duckdb.wal",
                                                            ".user.yml"))
+        # Size first (apparent bytes, so sparse files count): an agent must not be able to fill the
+        # disk with the archive and turn its own failure into an infrastructure error.
         res = await runtime.run(["sh", "-c", f"rm -f /tmp/lrl-final.tar; cd {WORKDIR} && "
+                                 f"total=$(du -sb {ex} project | cut -f1) && echo \"size $total\" && "
+                                 f"if [ \"$total\" -le {MAX_ARCHIVE_BYTES} ]; then "
                                  f"tar --anchored {ex} -cf /tmp/lrl-final.tar project "
                                  f"$( [ -e submission.json ] || [ -L submission.json ] && echo submission.json ); "
-                                 f"stat -c %s /tmp/lrl-final.tar"], {})
-        size = res.stdout.strip().splitlines()[-1] if res.stdout.strip() else ""
+                                 f"echo \"tar $(stat -c %s /tmp/lrl-final.tar)\"; fi"], {})
+        lines = dict(ln.split(" ", 1) for ln in res.stdout.strip().splitlines() if ln.startswith(("size ", "tar ")))
+        if not lines.get("size", "").isdigit():
+            raise RuntimeError(f"could not measure the workspace: {res.stdout[-800:]} {res.stderr[-800:]}")
         data = None
-        if size.isdigit() and int(size) <= MAX_ARCHIVE_BYTES:
-            data = await runtime.read("/tmp/lrl-final.tar", MAX_ARCHIVE_BYTES + 1)
-        elif not size.isdigit():
-            raise RuntimeError(f"could not archive the workspace: {res.stdout[-800:]} {res.stderr[-800:]}")
+        if int(lines["size"]) <= MAX_ARCHIVE_BYTES:
+            if not lines.get("tar", "").isdigit():
+                raise RuntimeError(f"could not archive the workspace: {res.stdout[-800:]} {res.stderr[-800:]}")
+            data = await runtime.read("/tmp/lrl-final.tar", 2 * MAX_ARCHIVE_BYTES)
         ws = G.collect_workspace(data, t["files"], name)
         if data is None:
-            ws["violations"] = [{"kind": "workspace_too_large", "path": f"{size} bytes"}]
+            ws["violations"] = [{"kind": "workspace_too_large", "path": f"{lines['size']} bytes"}]
+            st = await runtime.run(["sh", "-c", f"test -f {SUBMISSION} && test ! -L {SUBMISSION} && "
+                                    f"stat -c %s {SUBMISSION}"], {})
+            if st.stdout.strip().isdigit() and int(st.stdout.strip()) <= G.MAX_SUBMISSION_BYTES:
+                ws["submission_raw"] = (await runtime.read(SUBMISSION, G.MAX_SUBMISSION_BYTES)).decode("utf-8", "replace")
         sub = G.parse_submission(ws.pop("submission_raw"))
         trace.info["lrl_workspace"] = ws
         trace.info["submission"] = sub

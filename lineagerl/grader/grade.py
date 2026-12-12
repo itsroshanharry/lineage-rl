@@ -25,6 +25,7 @@ from dataclasses import dataclass
 MODEL_SQL = re.compile(r"^models/.+\.sql$")
 MAX_MODEL_BYTES = 256 * 1024
 MAX_SUBMISSION_BYTES = 64 * 1024
+MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 GRADING_SEEDS = ("visible", "heldout")
 
 
