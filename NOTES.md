@@ -2,6 +2,57 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Phase 4 exit: Hub push (private) and a 5-task hosted eval with 0 infrastructure errors: PASS
+
+**Push.**
+- `prime env push --visibility PRIVATE`: `itsroshanharry/lineage-rl` 0.0.1, published as verifiers
+  v1, wheel 104,579 bytes.
+- The wheel includes the 4 split manifests and the Dockerfile.
+- The push honours `.gitignore` and skips dotfiles, so `.env`, `CLAUDE.md` and `data/` are not
+  uploaded.
+- `.prime/.env-metadata.json` (ids only, no secrets) is committed.
+
+**Hosted smoke eval** `au4nf40peidhp4cnrur86eji`.
+- Command: `prime eval run itsroshanharry/lineage-rl --hosted -m openai/gpt-6-luna -n 5 -r 1 -c 5 -a
+  '{"taskset": {"split": "test_easy"}}' -S '{"temperature": 1.0, "max_tokens": 8192}'
+  --allow-sandbox-access`.
+- Status COMPLETED, `has_rollout_errors: false`, 0 errors.
+- The hosted runner installed the package from the Hub (`prime env install …@0.0.1`) and ran it on
+  prime-rl `de90211`.
+- **Both sandboxes pulled the public pre-baked image:** `toolchain` and `grader_toolchain` are
+  "pre-baked in the image", and agent setup took 15.5 s.
+
+| Task | Fault | Reward | Success | Root cause | Turns | Tokens |
+|---|---|---|---|---|---|---|
+| ecommerce-7000000000 | wrong join key | 1.0 | 1 | yes | 7 | 31,572 |
+| saas_billing-7000000001 | — | 1.0 | 1 | yes | 6 | 24,022 |
+| ad_spend-7000000002 | — | 1.0 | 1 | yes | 7 | 25,190 |
+| ecommerce-7000000003 | — | 1.0 | 1 | yes | 9 | 62,898 |
+| saas_billing-7000000004 | off-by-one filter | 0.3 | 0 | yes | 7 | 29,861 |
+
+- gpt-6-luna: success 4/5, reward 0.86, root cause 5/5.
+- **The one failure is a real model error, and the grader caught it.**
+  - The symptom: "the row where invoice_date = 2024-06-01 is missing".
+  - Luna found the right model, `int_invoices_paid`, but *deleted* the `and invoice_date > date
+    '2024-06-01'` filter instead of changing `>` to `>=`. That lets in every earlier invoice, so 9
+    tables differed on both seeds: first failing check `2_fixed_on_heldout`.
+  - The probe's lesson (one-character bugs) shows up again, now in a different form: an
+    over-broad fix.
+- **Cost:** inference $0.0084 for the 5 runs (about $0.002 a run, well under the $0.01–0.02
+  estimate); image upload $0.0007. Sandbox rows for the hosted run had not posted yet. Balance $0.75.
+- Traces are saved locally in `data/hosted/` (git-ignored); `prime traces list --run-id …` gives them
+  again.
+
+**Bug found by this run: the evidence witness was empty for `test_fail` symptoms.**
+- For those tasks `symptom_model` names a *test* (for example `assert_region_revenue_matches_orders`),
+  not a model, so the witness path was empty and evidence recall read 0. One hosted task showed it.
+- **Fix:** the witness now uses the models the test reads. A singular test's refs count; a generic
+  test like `unique_customer_ltv_customer_id` maps to the longest model name inside it.
+- On the first 25 tasks of `test_easy` and `test_medium`, 0 fault tasks now have an empty witness.
+  Witness size: median 3 (easy) and 5 (medium), max 18.
+- The 0.0.1 hosted numbers for evidence are therefore not valid for `test_fail` tasks. The analysis
+  recomputes them from the trace.
+
 ## 2026-12-12: Pre-baked sandbox image (R1): setup 45 s → 11 s on Prime
 
 **Why.** Every sandbox, the agent's and the grader's, pip-installed dbt during setup, so every

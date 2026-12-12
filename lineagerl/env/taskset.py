@@ -403,8 +403,8 @@ def make_task_data(task: dict, tools: str = "basic", agent_user: bool = True, pr
     answer = {k: v for k, v in task["answer"].items() if k != "lineage"}
     answer["heldout_seed"] = task["spec"]["heldout_seed"]
     # Evidence-path diagnostic (after DataTrace): models on the lineage path root cause -> symptom.
-    answer["witness_models"] = EV.witness_models(task["answer"].get("lineage") or {}, answer.get("root_cause_model"),
-                                                 answer.get("symptom_model"))
+    answer["witness_models"] = EV.witness_for(task["answer"].get("lineage") or {}, answer.get("root_cause_model"),
+                                              answer.get("symptom_model"), task["files"])
     spec = task["spec"]
     return LineageData(
         id=task["id"], name=task["id"], prompt=prompt,

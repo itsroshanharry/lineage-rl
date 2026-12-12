@@ -8,7 +8,8 @@ quantities as **diagnostics only**; they never enter `reward` or `success`:
 
 Definitions:
 - **witness models**: every model on a lineage path from the root-cause model to the symptom model,
-  both included. Computed from the generator's column lineage when the task data is made.
+  both included. Computed from the generator's column lineage when the task data is made. For a
+  failing-test symptom, the symptom models are the models the test reads.
 - **inspected models**: models the agent looked at, read from the trace on the evaluator (never from a
   file the agent can write). A model counts when its name appears as a word in a command the agent
   ran (tool-call arguments: `lrl read models/x.sql`, `lrl sql "... from x"`, `cat`, `lrl upstream
@@ -37,6 +38,32 @@ def model_parents(lineage: dict[str, dict[str, list[str]]]) -> dict[str, set[str
                 if head != "seed" and head in lineage and head != m:
                     parents[m].add(head)
     return parents
+
+
+_REF = re.compile(r"ref\(\s*['\"](\w+)['\"]\s*\)")
+
+
+def symptom_models(symptom: str | None, lineage: dict, files: dict[str, str] | None = None) -> list[str]:
+    """The model(s) a symptom points at. A `test_fail` symptom names a test: a singular test's models are
+    its refs; a generic test (`unique_<model>_<column>`, ...) is matched to the longest model name in it."""
+    if not symptom:
+        return []
+    if symptom in lineage:
+        return [symptom]
+    for rel, text in (files or {}).items():
+        if rel.endswith(f"/{symptom}.sql") or rel == f"{symptom}.sql":
+            return sorted({m for m in _REF.findall(text) if m in lineage})
+    hits = [m for m in lineage if f"_{m}_" in f"_{symptom}_"]
+    return [max(hits, key=len)] if hits else []
+
+
+def witness_for(lineage: dict, root_cause: str | None, symptom: str | None,
+                files: dict[str, str] | None = None) -> list[str]:
+    """Union of the witness paths from the root cause to every model the symptom points at."""
+    out: set[str] = set()
+    for m in symptom_models(symptom, lineage, files):
+        out.update(witness_models(lineage, root_cause, m))
+    return sorted(out)
 
 
 def witness_models(lineage: dict, root_cause: str | None, symptom: str | None) -> list[str]:

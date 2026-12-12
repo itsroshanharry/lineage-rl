@@ -48,3 +48,12 @@ def test_recall_and_grounding():
     assert ev["evidence_recall"] == 0.0 and ev["grounded_root_cause"] is False  # a lucky guess
     ev = EV.evidence(msgs, [], root_cause_correct=False)
     assert ev["evidence_recall"] == 0.0 and ev["grounded_root_cause"] is False
+
+
+def test_failing_test_symptoms_map_to_their_models():
+    files = {"tests/assert_d_matches_b.sql": "select 1 from {{ ref('d') }} join {{ ref('b') }} using (x)"}
+    assert EV.symptom_models("assert_d_matches_b", LINEAGE, files) == ["b", "d"]
+    assert EV.symptom_models("unique_d_x", LINEAGE, files) == ["d"]
+    assert EV.witness_for(LINEAGE, "a", "unique_d_x", files) == ["a", "b", "c", "d"]
+    assert EV.witness_for(LINEAGE, "a", "assert_d_matches_b", files) == ["a", "b", "c", "d"]
+    assert EV.symptom_models("orphan_test_x", LINEAGE, files) == []
