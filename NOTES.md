@@ -148,8 +148,8 @@ dedup kept the delivery scan). `on_time_by_service` now reports exceptions and s
   graded in a fresh Prime sandbox (solver marker absent), 0 errors.
 - Timing: boot 4.7 s, setup 45 s (pinned dbt install, project, prebuild), agent 21 s, finalize 1.9 s,
   scoring 39 s (grading sandbox setup plus an 8.7 s grade).
-- **Cost:** sandbox time only; the wallet showed $0.7657 before and the same right after, because
-  billing posts in batches. To be re-read and recorded here.
+- **Cost: $0.0025**, sandbox time only (no inference). `prime wallet` shows two sandbox rows at
+  09:38: $0.0017 (agent sandbox) and $0.0008 (grading sandbox). Balance afterwards: $0.76.
 - Credentials: `PRIME_API_KEY` is read from the environment: a git-ignored `.env` locally and in the
   Codespace, and a Codespaces repository secret for future Codespace starts. `.env.example` is
   committed with an empty value.
