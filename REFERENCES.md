@@ -42,6 +42,12 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
   packages. The paper's count is 78; the released set is 68.
 - **Use here:** a source of real dbt projects with DuckDB data for the planned `test_real` split. It
   is not a root-cause benchmark, so its scores are not comparable with LineageRL's.
+- **Data:** `spider2-dbt/examples/<project>` holds dbt projects with their packages vendored. The
+  source databases are `DBT_start_db.zip` (378 MB, 68 DuckDB files), downloaded with gdown from a
+  Google Drive link in the
+  [spider2-dbt README](https://github.com/xlang-ai/Spider2/tree/main/spider2-dbt). The repository is
+  MIT. No separate licence for the databases was found; that must be settled before redistributing
+  any data.
 
 **ELT-Bench: An End-to-End Benchmark for Evaluating AI Agents on ELT Pipelines.**
 [arXiv 2504.04808](https://arxiv.org/abs/2504.04808) ·

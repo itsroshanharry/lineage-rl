@@ -2,6 +2,35 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Real-project feasibility (R4): Spider 2.0-DBT projects build with our pinned dbt
+
+**Probe** (Codespace; plan item R4):
+- Downloaded Spider 2.0-DBT's source databases (`DBT_start_db.zip`, 378 MB, 68 DuckDB files, from
+  the Google Drive link in the Spider2 README) and sparse-cloned `spider2-dbt/examples` (MIT).
+- Tried four projects with dbt-core 1.12.8 and dbt-duckdb 1.11.1.
+
+**First attempts failed with "expects N packages":** the vendored `dbt_packages/` came from older
+dbt, and dbt 1.12 checks them against `packages.yml`. The fix needs no network:
+1. Move the vendored packages to `vendor/`.
+2. List them as `local:` packages.
+3. Set aside each vendored package's own `packages.yml`, whose hub dependencies were duplicates.
+4. Run `dbt deps`.
+
+**Result:**
+
+| Project | Models built | Errors | `dbt run` |
+|---|---|---|---|
+| `shopify001` | 82 | 0 | 32 s |
+| `quickbooks001` | 100 | 0 | 32 s |
+| `jira001` | 36 of 42 | 1 (+5 skipped) | 21 s |
+| `hubspot001` | 117 of 122 | 2 (+3 skipped) | 33 s |
+
+Real Fivetran projects of 80–120 models therefore build on our toolchain. The jira and hubspot
+errors are single models; the next step either disables them or drops those projects.
+
+**Decision:** R4 goes ahead, on `shopify001` and `quickbooks001` first. The examples omit the
+models that Spider2's own tasks ask an agent to write, but the rest of each project builds.
+
 ## 2026-12-12: `vf-validate` on the fixed splits: PASS
 
 `vf-validate lineage-rl --taskset.split <split> -n 3 --runtime.type docker` in the Codespace, on
