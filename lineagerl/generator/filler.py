@@ -119,6 +119,10 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
     shared: list[tuple[str, Anchor]] = []  # row-level branch intermediates other branches may start from
     st = {"suspects_left": n_suspects}
     info = {"branches": 0, "suspect_models": [], "recipes": {}}
+    # A quarter of the growth goes *inside* the existing lineage: steps interposed between core
+    # models, as pipelines lengthen over the years. This is what makes a large project's marts
+    # depend on more models (a wider search from the symptom), not just more files.
+    info["interposed"] = interpose(spec, round(INTERPOSE_SHARE * max(0, n_models - len(spec.models))), rng, st, info)
     while len(spec.models) < n_models:
         if shared and rng.random() < 0.25 * fanout:
             start, anchor = rng.choice(shared)
@@ -165,6 +169,82 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
             info["branches"] += 1
             info["recipes"][recipe] = info["recipes"].get(recipe, 0) + 1
     return info
+
+
+INTERPOSE_SHARE = 0.25
+INTERPOSE_WORDS = ["validated", "typed", "conformed", "standardized", "checked", "cleaned", "prepared", "final"]
+
+
+def interpose(spec: ProjectSpec, n: int, rng: random.Random, st: dict, info: dict) -> int:
+    """Insert `n` row-level steps on existing model-to-model edges (parent -> new -> child).
+
+    The new model passes every column through; some re-cast a money column in place (a harmless
+    "suspect" with a truncating-cast site) or default its NULLs to 0 (a dropped-coalesce site). The
+    child is rewired to read the new model: its ref, its parents and its column lineage.
+    """
+    done = 0
+    for _ in range(n * 3):
+        if done >= n:
+            break
+        edges = [(p, c) for c, m in spec.models.items() for p in m.parents
+                 if p in spec.models and spec.models[p].layer != "marts"]
+        if not edges:
+            break
+        parent, child = rng.choice(edges)
+        base = parent.removesuffix("_" + parent.rsplit("_", 1)[-1]) if parent.rsplit("_", 1)[-1] in INTERPOSE_WORDS else parent
+        free = [w for w in INTERPOSE_WORDS if f"{base}_{w}" not in spec.models and f"{base}_{w}" != parent]
+        if not free:
+            continue
+        name = f"{base}_{rng.choice(free)}"
+        cols = _cols(spec, parent)
+        money = [c for c in cols if _role(c, "money") and c.kind == "dec"]
+        kind = rng.choices(["pass", "touch", "default"], [4, 4, 2])[0] if money else "pass"
+        m = rng.choice(money) if money else None
+        exprs = []
+        for c in cols:
+            if kind == "touch" and c is m:
+                exprs.append(E(c.name, f"cast({c.name} as decimal(18, 2))", c.kind, c.role, [c.name], [
+                    site("truncating_cast", f"cast({c.name} as decimal(18, 2))",
+                         f"cast(cast({c.name} as integer) as decimal(18, 2))", f"{c.name} rounded to whole units")]))
+            elif kind == "default" and c is m:
+                exprs.append(E(c.name, f"coalesce({c.name}, 0)", c.kind, c.role, [c.name], [
+                    site("dropped_coalesce", f"coalesce({c.name}, 0)", c.name, f"{c.name} NULLs no longer defaulted")]))
+            else:
+                exprs.append(E(c.name, kind=c.kind, role=c.role))
+        spec.select(name, spec.models[parent].layer, parent, exprs)
+        ch = spec.models[child]
+        old_ref, new_ref = ref(parent), ref(name)
+        sql = ch.sql.replace(old_ref, new_ref)
+        if sql == ch.sql or any(sql.count(x.old) != 1 for x in ch.sites):
+            del spec.models[name]
+            continue
+        ch.sql = sql
+        ch.parents = [name if p == parent else p for p in ch.parents]
+        for c in ch.cols:
+            c.lineage = [(name if p == parent else p, col) for p, col in c.lineage]
+        if kind == "touch" and st["suspects_left"] > 0:
+            st["suspects_left"] -= 1
+            info["suspect_models"].append(name)
+        done += 1
+    _toposort(spec)
+    return done
+
+
+def _toposort(spec: ProjectSpec) -> None:
+    """Restore topological insertion order (the executor builds models in dict order)."""
+    order, placed = [], set()
+    pending = list(spec.models)
+    while pending:
+        rest = []
+        for n in pending:
+            if all(p in placed or p not in spec.models for p in spec.models[n].parents):
+                order.append(n)
+                placed.add(n)
+            else:
+                rest.append(n)
+        assert len(rest) < len(pending), "cycle"
+        pending = rest
+    spec.models = {n: spec.models[n] for n in order}
 
 
 def _derive_step(spec, cfg, cur, anchor, rng, st, info, money_touched) -> tuple[str, bool]:
