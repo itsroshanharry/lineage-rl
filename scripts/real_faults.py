@@ -134,6 +134,14 @@ def main() -> int:
     work = out / "work"
     shutil.rmtree(work, ignore_errors=True)
     shutil.copytree(src, work, symlinks=True, ignore=shutil.ignore_patterns("target", "logs"))
+    # Every project model must leave a table to grade (the root-cause table is checked on its own), so
+    # ephemeral project models become tables; views stay views (DuckDB can read them).
+    proj_yml = work / "dbt_project.yml"
+    proj_yml.write_text(re.sub(r"(\+materialized:\s*)ephemeral", r"\1table", proj_yml.read_text()))
+    for f in (work / "models").rglob("*.sql"):
+        t = f.read_text()
+        if "ephemeral" in t:
+            f.write_text(re.sub(r"(materialized\s*=\s*['\"])ephemeral", r"\1table", t))
     pristine_db = out / "pristine.duckdb"
     shutil.copy2(db_path(work), pristine_db)
 
@@ -193,7 +201,9 @@ def main() -> int:
         else:
             after = snapshot(work, {m: relations[m] for m in down if m in relations})
             changed = {m for m in after if after[m] is None or clean[m] is None or after[m]["hash"] != clean[m]["hash"]}
-            if s["model"] not in changed:
+            if clean.get(s["model"]) is None or after.get(s["model"]) is None:
+                rec["outcome"] = "root_table_unreadable"
+            elif s["model"] not in changed:
                 rec["outcome"] = "root_unchanged"
             elif not changed & marts:
                 rec["outcome"] = "no_mart_changed"
@@ -215,7 +225,8 @@ def main() -> int:
     viable = [x for x in results if x["outcome"] == "viable"]
     (out / "faults.json").write_text(json.dumps(viable, indent=1))
     summary = {ft: {o: sum(1 for x in results if x["fault_type"] == ft and x["outcome"] == o)
-                    for o in ("viable", "compile_or_runtime_error", "root_unchanged", "no_mart_changed")}
+                    for o in ("viable", "compile_or_runtime_error", "root_unchanged", "no_mart_changed",
+                              "root_table_unreadable")}
                for ft in OPERATORS}
     (out / "summary.json").write_text(json.dumps({"project": src.name, "models": len(models), "marts": len(marts),
                                                   "clean_build_seconds": round(clean_secs, 1), "sites": len(sites),

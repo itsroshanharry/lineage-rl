@@ -11,3 +11,4 @@ dbt_packages/
 .refs/
 CLAUDE.md
 data/
+dist/
