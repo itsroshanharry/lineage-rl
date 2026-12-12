@@ -8,7 +8,7 @@ task by matching the report in the first user message against ANSWERS.json (a li
 shell steps through whatever shell-like tool the harness offers:
 
   look around -> inspect (lineage tools if enabled) -> apply the reference fix -> lrl build + test
-  -> lrl submit -> a final text reply.
+  -> submit (the `submit` tool if offered, else `lrl submit`) -> a final text reply.
 
 The step is the number of assistant messages already in the conversation, so the server keeps no
 state. It is a harness test, not a model: it reads the answer key. Every request's tool names and the
@@ -97,6 +97,13 @@ def respond(body: dict) -> dict:
         action = "unknown_task"
     elif n_assistant < len(plan):
         call = tool_call_for(tools, plan[n_assistant])
+        if plan[n_assistant].startswith("lrl submit") and "submit" in names:
+            # Taskset in "tool" submit mode: use the submit function tool, not the shell.
+            a = entry["answer"]
+            args = ({"verdict": "fault", "root_cause_model": a["root_cause_model"],
+                     "root_cause_columns": a["faulty_columns"] or ["x"]} if a["verdict"] == "fault"
+                    else {"verdict": "no_fault"})
+            call = ("submit", args)
         if call is None:
             msg["content"] = f"No shell-like tool offered (tools: {names})."
             action = "no_tool"

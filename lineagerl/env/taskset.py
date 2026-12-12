@@ -34,6 +34,7 @@ import verifiers.v1 as vf
 from verifiers.v1.configs.scoring import resolve_scoring
 
 from lineagerl.env import splits as SP
+from lineagerl.env.submit_tool import LineageState, SubmitToolset
 from lineagerl.generator.domains import HELDOUT_TEMPLATES, TRAIN_TEMPLATES
 from lineagerl.generator.task import GENERATOR_VERSION, SYMPTOM_STYLES, Settings, generate_task, seed_files
 from lineagerl.generator.project import files_digest
@@ -74,8 +75,7 @@ TOOLS_HELP = {
   lrl read PATH...             read files (globs ok), with line numbers
   lrl build [--select SEL]     dbt seed (if needed) + dbt run, summarised
   lrl test [--select SEL]      dbt test, summarised (failing rows are stored for querying)
-  lrl sql "QUERY"              read-only SQL on the project's DuckDB database
-  lrl submit ...               record your verdict (see above)""",
+  lrl sql "QUERY"              read-only SQL on the project's DuckDB database""",
     "lineage": """\
   lrl upstream MODEL.COLUMN    column-level lineage towards the sources, with each column's SQL
   lrl downstream MODEL.COLUMN  column-level lineage towards the marts
@@ -99,11 +99,7 @@ patch the symptom further downstream and do not hard-code values: your fix is ch
 the project on different data.
 3. Some reports describe a real change in the data, not a bug. If you conclude that no code is wrong, \
 change nothing and submit `no_fault`.
-4. Submit your verdict (required; you may resubmit, the last submission counts):
-     lrl submit --verdict fault --model MODEL_NAME --columns COLUMN1,COLUMN2
-     lrl submit --verdict no_fault
-   For a fault, name the model you fixed and the columns of that model that were wrong.
-
+{submit}
 Rules: only edit existing .sql files under models/. Any other change inside {project} (new, deleted \
 or renamed files, edits to tests, seeds, schema.yml or dbt_project.yml) fails the task. Keep scratch \
 files in /tmp. Keep the fix small. There is no network access.
@@ -111,6 +107,26 @@ files in /tmp. Keep the fix small. There is no network access.
 Tools (run them in the shell; `lrl --help` and `lrl COMMAND --help` give details):
 {tools}
 {git_log}"""
+
+SUBMIT_HELP = {
+    "tool": """\
+4. Submit your verdict by calling the `submit` tool (required; you may call it again, the last call counts):
+     submit(verdict="fault", root_cause_model="MODEL_NAME", root_cause_columns=["COLUMN1", "COLUMN2"])
+     submit(verdict="no_fault")
+   For a fault, name the model you fixed and the columns of that model that were wrong. Only a call to \
+the tool submits: writing the call in a message does not.
+""",
+    "cli": """\
+4. Submit your verdict (required; you may resubmit, the last submission counts):
+     lrl submit --verdict fault --model MODEL_NAME --columns COLUMN1,COLUMN2
+     lrl submit --verdict no_fault
+   For a fault, name the model you fixed and the columns of that model that were wrong.
+""",
+}
+SUBMIT_TOOLS_LINE = "\n  lrl submit ...               record your verdict (see above)"
+
+
+# The `submit` tool server and the rollout state it shares with the task: lineagerl/env/submit_tool.py
 
 
 # ---------------------------------------------------------------------- task data
@@ -133,6 +149,10 @@ class LineageTaskConfig(vf.TaskConfig):
     """"fail" | "penalty" | "off": what a diff larger than rewrite_limit x the minimal patch does."""
     prebuild: bool = True
     """Build the project once in setup, so the agent can query it straight away."""
+    submit: str = "tool"
+    """"tool": the agent submits with a `submit` function tool (the spec; from 0.0.5). "cli": with
+    `lrl submit` in the shell (0.0.1-0.0.4). In "tool" mode a `lrl submit` file still counts if the tool
+    was never called (the gold check and the audits write the file)."""
     grade_timeout: int = 900
     """Per dbt command when grading, seconds."""
 
@@ -162,8 +182,12 @@ async def _sh(runtime: vf.Runtime, script: str, what: str, env: dict | None = No
     return res
 
 
-class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
+class LineageTask(vf.Task[LineageData, LineageState, LineageTaskConfig]):
     NEEDS_CONTAINER = True
+
+    @classmethod
+    def toolsets(cls, config: LineageTaskConfig) -> list[vf.Toolset]:
+        return super().toolsets(config) + ([SubmitToolset(vf.ToolsetConfig())] if config.submit == "tool" else [])
 
     # ------------------------------------------------------------------ helpers
     def generated(self) -> dict:
@@ -203,6 +227,8 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
         if "lrl_workspace" in trace.info:
             return  # the grading sandbox: only dbt is needed; stage_verifier writes the grader's files
         t = self.generated()
+        trace.state.model_names = sorted(rel.rsplit("/", 1)[-1][:-4] for rel in t["files"]
+                                         if rel.startswith("models/") and rel.endswith(".sql"))
         cfg = {"project": PROJECT, "tools": self.data.tools, "dbt": DBT, "submission": SUBMISSION,
                "cache": "/tmp/lrl-cache"}
         entries = {f"project/{rel}": text.encode() for rel, text in t["files"].items()}
@@ -255,9 +281,13 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
                                     f"stat -c %s {SUBMISSION}"], {})
             if st.stdout.strip().isdigit() and int(st.stdout.strip()) <= G.MAX_SUBMISSION_BYTES:
                 ws["submission_raw"] = (await runtime.read(SUBMISSION, G.MAX_SUBMISSION_BYTES)).decode("utf-8", "replace")
-        sub = G.parse_submission(ws.pop("submission_raw"))
+        file_sub = G.parse_submission(ws.pop("submission_raw"))
+        tool_sub = G.parse_submission(json.dumps(trace.state.submission)) if trace.state.submission else None
+        sub = tool_sub or file_sub
         trace.info["lrl_workspace"] = ws
         trace.info["submission"] = sub
+        trace.info["submission_source"] = "submit tool" if tool_sub else ("lrl submit" if file_sub else "none")
+        trace.info["submit_tool_calls"] = trace.state.submit_calls
         trace.info["turns_used"] = trace.num_turns
         trace.info["hit_turn_cap"] = bool(trace.stop_condition in ("max_turns", "max_total_tokens",
                                                                     "max_output_tokens", "max_turn_tokens")
@@ -392,14 +422,15 @@ class LineageTasksetConfig(vf.TasksetConfig):
 
 
 def make_task_data(task: dict, tools: str = "basic", agent_user: bool = True, prebuilt: bool = True,
-                   split: str = "train", image: str = IMAGE) -> LineageData:
+                   split: str = "train", image: str = IMAGE, submit: str = "tool") -> LineageData:
     files_ = task["files"]
     git_log = ("A pasted git log of recent changes is in git_log.txt; it may or may not be relevant.\n"
                if "git_log.txt" in files_ else "")
     prompt = PROMPT.format(project=PROJECT, symptom=task["symptom"],
                            built="It has already been built (`lrl build`), so you can query it now." if prebuilt else "",
-                           tools=TOOLS_HELP["basic"] + ("\n" + TOOLS_HELP["lineage"] if tools == "lineage" else ""),
-                           git_log=git_log)
+                           tools=TOOLS_HELP["basic"] + (SUBMIT_TOOLS_LINE if submit == "cli" else "")
+                           + ("\n" + TOOLS_HELP["lineage"] if tools == "lineage" else ""),
+                           submit=SUBMIT_HELP[submit], git_log=git_log)
     answer = {k: v for k, v in task["answer"].items() if k != "lineage"}
     answer["heldout_seed"] = task["spec"]["heldout_seed"]
     # Evidence-path diagnostic (after DataTrace): models on the lineage path root cause -> symptom.
@@ -430,6 +461,8 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
         c = self.config
         if c.tools not in TOOLS_HELP:
             raise ValueError(f"taskset.tools must be one of {list(TOOLS_HELP)}")
+        if c.task.submit not in SUBMIT_HELP:
+            raise ValueError(f"taskset.task.submit must be one of {list(SUBMIT_HELP)}")
         if c.split in SP.FIXED_SPLITS:
             yield from self._load_fixed(c.split)
             return
@@ -455,7 +488,7 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
                 t = generate_task(seed, s)
             except Exception:  # noqa: BLE001 - a settings combination without a valid task is skipped, deterministically
                 continue
-            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, "train", c.image), c.task)
+            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, "train", c.image, c.task.submit), c.task)
 
     def _load_fixed(self, split: str) -> Iterator[LineageTask]:
         c, m = self.config, SP.manifest(split)
@@ -466,7 +499,7 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
             t = generate_task(e["task_seed"], Settings(**e["settings"]))
             if t["answer"]["original_digest"] != e["digest"]:
                 raise ValueError(f"{split}/{e['id']}: regenerated task differs from the manifest (generator drift)")
-            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, split, c.image), c.task)
+            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, split, c.image, c.task.submit), c.task)
 
 
 class LineageEnvConfig(vf.EnvConfig):
