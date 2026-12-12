@@ -222,11 +222,26 @@ The hard-tier failures:
 - A patch downstream of the root cause.
 - A correct-model rewrite at 12× the minimal patch size, failed by the edit-scope check.
 
-### gpt-oss-20b (learnability band): running
+### gpt-oss-20b, `test_medium`, 20 tasks × 4 attempts (learnability band)
 
-A 3-task cost probe solved 3/3, but all three were `wrong_join_key`, the most visible fault (see
-the decision log), so it says nothing about the band. The 20 × 4 medium run is in progress. Still
-pending: the held-out split and `bash` vs `lineage_tools`.
+| Model | Fault tasks | pass@1 [95% CI] | pass@4 | pass^4 | Root cause | Turn cap hit | False alarms correct |
+|---|---|---|---|---|---|---|---|
+| gpt-oss-20b | 18 | **0.24** [0.11, 0.36] | 0.50 [0.28, 0.72] | 0.00 | 0.24 | 0.24 | 0/8 |
+| gpt-6-luna | 18 | **0.93** [0.86, 0.99] | 1.00 | 0.78 [0.56, 0.94] | 0.94 | 0.00 | 8/8 |
+
+Paired difference (20b − luna) on the same 18 tasks: −0.69 [−0.81, −0.58]. luna is better on all
+18.
+
+- **Inside the 10–60% band**, with a pass@4 − pass@1 gap of 0.26. The gap is largest on
+  `unit_currency_mixup`, `off_by_one_filter`, `reversed_case_branch` and
+  `schema_change_mishandled`. Three fault types are at 0: `dropped_coalesce`,
+  `fanout_double_count` and `wrong_fallback_after_rename`.
+- **Biggest single failure mode:** 27 of 72 fault attempts ended with the submit command typed as
+  text instead of run. luna did this 0 times in 80.
+  - If those typed commands had run, 14 more attempts would have passed every check, giving
+    pass@1 0.43. This is a labelled diagnostic, not a score.
+- Other failures: 17 attempts hit the turn cap without submitting, and 11 named the wrong model.
+- It never answered a false alarm correctly.
 
 ## Costs
 
@@ -239,6 +254,7 @@ pending: the held-out split and `bash` vs `lineage_tools`.
 | 2026-12-12 | Phase 5: gpt-6-luna, `test_medium`, 20 × 4 | $0.29 inference + ~$0.18 sandboxes ($0.08 of it the hosted runner) = ~$0.47 |
 | 2026-12-13 | New account: image re-push + 5-task luna smoke (`test_easy`) | ~$0.01 |
 | 2026-12-13 | Phase 5: gpt-6-luna, `test_hard`, 10 × 2 | $0.096 inference (+ sandboxes, read after billing settles) |
+| 2026-12-13 | Phase 5: gpt-oss-20b, `test_medium`, 20 × 4 | $2.58 inference (+ sandboxes, read after billing settles) |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.

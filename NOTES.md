@@ -2,6 +2,52 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Phase 5, gpt-oss-20b on `test_medium`, 20 tasks × 4 attempts
+
+**Run.** Hosted eval `lca3jdicjm0gcwjy13m66acv` (Hub 0.0.4), the same 20 tasks and settings as
+the luna medium run. 80 attempts, 0 errors.
+- **Cost: $2.58 inference**, about $0.032 per attempt (the cost probe suggested $0.02).
+  - Attempts average 26 turns and up to about 190k tokens.
+  - Sandboxes come on top; they are billed late, so I'll read them later.
+
+**Results (fault tasks, 18).**
+- **pass@1 0.24 [0.11, 0.36]**, pass@4 0.50 [0.28, 0.72], pass^4 0.00.
+- Root cause correct 0.24; evidence recall 0.94.
+- 24% of attempts hit the 40-turn cap.
+- **Inside the 10–60% band.** The pass@4 − pass@1 gap of 0.26 is the learnability signal.
+- Paired with luna on the same 18 tasks: −0.69 [−0.81, −0.58]. luna is better on all 18.
+- **False alarms: 0/8** (luna 8/8). One attempt even typed `lrl submit --verdict no_fault` as
+  text (see below).
+- By fault type: `dropped_coalesce`, `fanout_double_count` and `wrong_fallback_after_rename` are
+  0.00. The largest gaps are `unit_currency_mixup` (0.38 → 1.00), `off_by_one_filter` and
+  `reversed_case_branch` (0.50 → 1.00), and `schema_change_mishandled` (0.12 → 0.50).
+  - `wrong_join_key` is 0.25, so the 3/3 in the cost probe was luck plus a narrow sample.
+
+**How the 72 fault attempts ended.**
+
+| Outcome | Attempts |
+|---|---|
+| Success | 17 |
+| Typed the `lrl submit ...` command as its final text instead of running it | 27 |
+| Hit the 40-turn cap without submitting | 17 |
+| Submitted, but named the wrong model | 11 |
+
+- **The typed-submit failure is new, and it is the biggest single failure mode.** It never
+  happened with luna (0 of 80).
+  - The harness ends an episode when a reply has no tool call. gpt-oss-20b often ends with a
+    message like "lrl submit --verdict fault --model X --columns Y" instead of a bash call.
+  - In 19 of the 27 it had edited the right model.
+  - **Counterfactual (diagnostic only):** if the typed command had run, 14 of the 27 would have
+    passed every other check. pass@1 would then be **0.43**.
+- Is it the model or the harness? Both, in part.
+  - The prompt shows the submit command as text to run, and CLAUDE.md's Phase 2 spec calls for a
+    `submit(...)` tool, which we implemented as a CLI inside bash.
+  - The failure is real model behaviour: it never ran the command. But it is a tool-format
+    failure, not a lineage-reasoning one, and RL would fix it almost for free. That would inflate
+    any "RL improved" claim.
+- **Decision pending (user):** keep 0.24 as the result for harness v1 with this diagnostic, or add
+  a real `submit` function tool (the spec) and re-run.
+
 ## 2026-12-13: Phase 5, gpt-6-luna on `test_hard`, 10 tasks × 2 attempts
 
 **Run.** Hosted eval `tnfnqel5q23vu1539irz7uos` (new account, Hub 0.0.4), same settings as the
