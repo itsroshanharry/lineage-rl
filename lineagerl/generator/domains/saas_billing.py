@@ -80,6 +80,10 @@ def make_data(rng: random.Random, shift: dict | None = None) -> dict[str, list[d
                     invoices.append(dict(inv, status="paid", updated_at=(loaded + dt.timedelta(days=1)).isoformat(sep=" ")))
                 day += dt.timedelta(days=rng.choice([28, 30, 31]))
     rng.shuffle(invoices)
+    # Prices vary with the data seed (drawn last, so the other tables are unchanged): a seed table that is the
+    # same on every seed would let a hard-coded root-cause table pass the held-out check.
+    for p in plans:
+        p["list_price_cents"] = int(round(p["list_price_cents"] * rng.uniform(0.8, 1.25), -2))
     return dict(raw_accounts=accounts, raw_plans=plans, raw_subscriptions=subs, raw_invoices=invoices, raw_fx_rates=fx)
 
 

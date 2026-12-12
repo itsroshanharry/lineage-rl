@@ -22,7 +22,7 @@ from lineagerl.generator.filler import grow, prune
 from lineagerl.generator.ir import refs_in
 from lineagerl.generator.project import files_digest, render_files
 
-GENERATOR_VERSION = "g2.2"
+GENERATOR_VERSION = "g2.3"
 FAULT_TYPES = [
     "wrong_join_key", "off_by_one_filter", "dropped_coalesce", "truncating_cast", "wrong_fallback_after_rename",
     "fanout_double_count", "timezone_date_boundary", "dedup_wrong_key", "unit_currency_mixup",
@@ -269,6 +269,8 @@ def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
     best = None
     for name, st in sites[:MAX_SITE_TRIES]:
         m = spec.models[name]
+        if ex.table_hash(con_vis, name) == ex.table_hash(con_held, name):
+            continue  # same clean table on both seeds: the held-out check could not catch a hard-coded table
         bad_sql = m.sql.replace(st.old, st.new)
         try:
             rel_v = ex.build_variant(con_vis, spec, {name: bad_sql}, "f")
