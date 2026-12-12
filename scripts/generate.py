@@ -9,14 +9,14 @@ grid is attempted; a task that cannot be generated is logged, never silently ski
 import argparse, collections, json, random, sys, time, traceback
 from pathlib import Path
 
-from lineagerl.generator.domains import TEMPLATES
+from lineagerl.generator.domains import TEMPLATES, TRAIN_TEMPLATES
 from lineagerl.generator.task import FAULT_TYPES, SYMPTOM_STYLES, Settings, generate_task
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--n", type=int, default=100)
 ap.add_argument("--out", default="data/phase1")
 ap.add_argument("--seed0", type=int, default=0)
-ap.add_argument("--templates", default=",".join(TEMPLATES))
+ap.add_argument("--templates", default=",".join(TRAIN_TEMPLATES))
 ap.add_argument("--write-tasks", action="store_true", help="also write full task JSON files")
 ap.add_argument("--resume", action="store_true", help="append to an interrupted run (same grid sequence)")
 a = ap.parse_args()

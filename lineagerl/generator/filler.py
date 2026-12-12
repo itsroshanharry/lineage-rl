@@ -274,7 +274,7 @@ def _chain_mart(spec, cur, anchor, rng, n_models) -> str | None:
 # Each recipe adds 1-3 models ending in a mart, carries its own fault sites, and returns the mart's
 # name, or None when its names are taken. `_feasible` checks the column roles it needs.
 RECIPE_SIZE = {"trend": 3, "cohort": 3, "funnel": 3, "mix": 2, "unit_economics": 1, "chain": 2}
-PER = {"clicks": "click", "impressions": "impression", "units": "unit", "quantity": "unit",
+PER = {"clicks": "click", "impressions": "impression", "units": "unit", "quantity": "unit", "weight_kg": "kg",
        "n_conversions": "conversion", "seats": "seat"}
 
 

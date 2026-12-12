@@ -1,0 +1,79 @@
+"""Task splits: an endless train stream and fixed, versioned evaluation sets.
+
+- `train`: generated on the fly from a seed, over the train templates and train fault types only.
+- `test_easy`, `test_medium`, `test_hard`: fixed in-distribution difficulty tiers (train templates
+  and fault types, seeds disjoint from train).
+- `test`: fixed generalisation set: the held-out template (every fault type) and the held-out fault
+  types on the train templates. Nothing in it can appear in `train`.
+
+A fixed split is a manifest (lineagerl/env/manifests/<split>.json) of (task_seed, settings, digest),
+written once by `scripts/make_splits.py`. Loading regenerates every task and checks its digest, so a
+generator change can never silently swap the evaluation set; it fails loudly and the manifest must be
+rebuilt (and the change logged) on purpose.
+"""
+from __future__ import annotations
+
+import json
+import random
+from importlib.resources import files
+
+from lineagerl.generator.domains import HELDOUT_TEMPLATES, TRAIN_TEMPLATES
+from lineagerl.generator.task import FAULT_TYPES, SYMPTOM_STYLES, Settings
+
+HELDOUT_FAULT_TYPES = ["dedup_wrong_key", "timezone_date_boundary"]
+TRAIN_FAULT_TYPES = [f for f in FAULT_TYPES if f not in HELDOUT_FAULT_TYPES]
+FALSE_ALARM_RATE = 0.1
+
+TIERS = {
+    "easy": dict(n_models=[15, 20, 30], fault_depth=[1, 2], fanout=[0, 1], n_distractors=[0, 2],
+                 n_suspects=[0, 1], symptom_styles=["test_fail", "wrong_value"]),
+    "medium": dict(n_models=[50, 80], fault_depth=[2, 3, 4], fanout=[1, 2], n_distractors=[2, 4, 6],
+                   n_suspects=[1, 2, 3], symptom_styles=list(SYMPTOM_STYLES)),
+    "hard": dict(n_models=[150, 200, 300], fault_depth=[4, 5, 6], fanout=[2, 3], n_distractors=[6, 8, 10],
+                 n_suspects=[3, 4, 5], symptom_styles=["wrong_value", "vague_report"]),
+}
+FIXED_SPLITS = {"test_easy": 50, "test_medium": 50, "test_hard": 50, "test": 60}
+SEED_BASE = {"train": 0, "test_easy": 7_000_000_000, "test_medium": 7_100_000_000, "test_hard": 7_200_000_000,
+             "test": 7_300_000_000}  # disjoint task-seed ranges per split
+
+
+def draw_settings(rng: random.Random, template: str, fault_type: str | None, tier: dict,
+                  false_alarm: bool) -> Settings:
+    s = Settings(template=template, n_models=rng.choice(tier["n_models"]), fault_type=fault_type,
+                 fault_depth=rng.choice(tier["fault_depth"]), fanout=rng.choice(tier["fanout"]),
+                 n_distractors=rng.choice(tier["n_distractors"]), n_suspects=rng.choice(tier["n_suspects"]),
+                 symptom_style=rng.choice(tier["symptom_styles"]), false_alarm=false_alarm)
+    if false_alarm:
+        s.fault_type, s.fault_depth = None, None
+    return s
+
+
+def candidates(split: str):
+    """Endless (task_seed, Settings) candidates for a fixed split, in a fixed order."""
+    i = 0
+    while True:
+        rng = random.Random(f"{split}:{i}")
+        fa = rng.random() < FALSE_ALARM_RATE
+        if split == "test":
+            # half held-out template (any fault type), half held-out fault types on train templates
+            if i % 2 == 0:
+                tpl = HELDOUT_TEMPLATES[(i // 2) % len(HELDOUT_TEMPLATES)]
+                ft = FAULT_TYPES[(i // 2) % len(FAULT_TYPES)]
+            else:
+                tpl = TRAIN_TEMPLATES[(i // 2) % len(TRAIN_TEMPLATES)]
+                ft, fa = HELDOUT_FAULT_TYPES[(i // 2) % len(HELDOUT_FAULT_TYPES)], False
+            s = draw_settings(rng, tpl, ft, TIERS["medium"], fa)
+        else:
+            tier = TIERS[split.removeprefix("test_")]
+            tpl = TRAIN_TEMPLATES[i % len(TRAIN_TEMPLATES)]
+            ft = TRAIN_FAULT_TYPES[(i // len(TRAIN_TEMPLATES)) % len(TRAIN_FAULT_TYPES)]
+            s = draw_settings(rng, tpl, ft, tier, fa)
+        yield SEED_BASE[split] + i, s
+        i += 1
+
+
+def manifest(split: str) -> dict:
+    path = files("lineagerl").joinpath(f"env/manifests/{split}.json")
+    if not path.is_file():
+        raise ValueError(f"split {split!r} has no manifest yet: run scripts/make_splits.py")
+    return json.loads(path.read_text())

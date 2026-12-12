@@ -33,7 +33,9 @@ from typing import Any
 import verifiers.v1 as vf
 from verifiers.v1.configs.scoring import resolve_scoring
 
-from lineagerl.generator.task import FAULT_TYPES, GENERATOR_VERSION, SYMPTOM_STYLES, Settings, generate_task, seed_files
+from lineagerl.env import splits as SP
+from lineagerl.generator.domains import HELDOUT_TEMPLATES, TRAIN_TEMPLATES
+from lineagerl.generator.task import GENERATOR_VERSION, SYMPTOM_STYLES, Settings, generate_task, seed_files
 from lineagerl.generator.project import files_digest
 from lineagerl.grader import grade as G
 
@@ -346,10 +348,15 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
 # ---------------------------------------------------------------------- taskset
 class LineageTasksetConfig(vf.TasksetConfig):
     split: str = "train"
-    """"train": generated on the fly, without end (bound it with -n). Fixed splits come in Phase 4."""
+    """"train": generated on the fly, without end (bound it with -n). Fixed sets: "test_easy",
+    "test_medium", "test_hard" (in-distribution tiers) and "test" (held-out template and fault types).
+    The settings below apply to "train" only; a fixed split's settings come from its manifest."""
     seed: int = 0
     """Base seed of the train stream."""
-    templates: list[str] = ["ecommerce", "saas_billing", "ad_spend"]
+    templates: list[str] = list(TRAIN_TEMPLATES)
+    fault_types: list[str] = list(SP.TRAIN_FAULT_TYPES)
+    allow_heldout: bool = False
+    """Allow held-out templates or fault types in "train" (off: they would leak the `test` split)."""
     tools: str = "basic"
     """"basic" or "lineage" (adds structured lineage tools)."""
     n_models: list[int] = [15, 20, 30, 50]
@@ -364,7 +371,8 @@ class LineageTasksetConfig(vf.TasksetConfig):
     task: LineageTaskConfig = LineageTaskConfig()
 
 
-def make_task_data(task: dict, tools: str = "basic", agent_user: bool = True, prebuilt: bool = True) -> LineageData:
+def make_task_data(task: dict, tools: str = "basic", agent_user: bool = True, prebuilt: bool = True,
+                   split: str = "train") -> LineageData:
     files_ = task["files"]
     git_log = ("A pasted git log of recent changes is in git_log.txt; it may or may not be relevant.\n"
                if "git_log.txt" in files_ else "")
@@ -379,8 +387,10 @@ def make_task_data(task: dict, tools: str = "basic", agent_user: bool = True, pr
         id=task["id"], name=task["id"], prompt=prompt,
         task_seed=spec["task_seed"], settings=spec["settings"], generator_version=task["generator_version"],
         tools=tools, answer=answer,
-        meta={"n_models": spec["n_models"], "depth": answer.get("depth"), "fault_type": answer.get("fault_type"),
-              "symptom_style": answer.get("symptom_style_used"), "template": spec["settings"]["template"]},
+        meta={"split": split, "n_models": spec["n_models"], "depth": answer.get("depth"),
+              "fault_type": answer.get("fault_type"), "symptom_style": answer.get("symptom_style_used"),
+              "template": spec["settings"]["template"], "root_cause_region": answer.get("root_cause_region"),
+              "visible_seed": spec["visible_seed"], "heldout_seed": spec["heldout_seed"]},
         image=IMAGE, workdir=PROJECT,
         agent_user=AGENT_USER if agent_user else None,
         scoring=vf.ScoringConfig(mode="isolated"),
@@ -395,15 +405,22 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
 
     def load(self) -> Iterator[LineageTask]:
         c = self.config
-        if c.split != "train":
-            raise ValueError(f"split {c.split!r} is not available yet (only 'train')")
         if c.tools not in TOOLS_HELP:
             raise ValueError(f"taskset.tools must be one of {list(TOOLS_HELP)}")
+        if c.split in SP.FIXED_SPLITS:
+            yield from self._load_fixed(c.split)
+            return
+        if c.split != "train":
+            raise ValueError(f"unknown split {c.split!r}: 'train' or one of {list(SP.FIXED_SPLITS)}")
+        leak = (set(c.templates) & set(HELDOUT_TEMPLATES)) | (set(c.fault_types) & set(SP.HELDOUT_FAULT_TYPES))
+        if leak and not c.allow_heldout:
+            raise ValueError(f"train would include held-out {sorted(leak)} (they belong to the `test` split); "
+                             f"set allow_heldout to do this on purpose")
         i = 0
         while True:
             rng = random.Random(f"train:{c.seed}:{i}")
             s = Settings(template=c.templates[i % len(c.templates)], n_models=rng.choice(c.n_models),
-                         fault_type=FAULT_TYPES[(i // len(c.templates)) % len(FAULT_TYPES)],
+                         fault_type=c.fault_types[(i // len(c.templates)) % len(c.fault_types)],
                          fault_depth=rng.choice(c.fault_depth), fanout=rng.choice(c.fanout),
                          n_distractors=rng.choice(c.n_distractors), n_suspects=rng.choice(c.n_suspects),
                          symptom_style=rng.choice(c.symptom_styles), false_alarm=rng.random() < c.false_alarm_rate)
@@ -415,7 +432,18 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
                 t = generate_task(seed, s)
             except Exception:  # noqa: BLE001 - a settings combination without a valid task is skipped, deterministically
                 continue
-            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild), c.task)
+            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, "train"), c.task)
+
+    def _load_fixed(self, split: str) -> Iterator[LineageTask]:
+        c, m = self.config, SP.manifest(split)
+        if m["generator_version"] != GENERATOR_VERSION:
+            raise ValueError(f"split {split!r} was built with generator {m['generator_version']}, this is "
+                             f"{GENERATOR_VERSION}: rebuild its manifest on purpose (scripts/make_splits.py)")
+        for e in m["tasks"]:
+            t = generate_task(e["task_seed"], Settings(**e["settings"]))
+            if t["answer"]["original_digest"] != e["digest"]:
+                raise ValueError(f"{split}/{e['id']}: regenerated task differs from the manifest (generator drift)")
+            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, split), c.task)
 
 
 class LineageEnvConfig(vf.EnvConfig):
