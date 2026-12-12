@@ -2,6 +2,45 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: A real `submit` tool (harness v2, Hub 0.0.5)
+
+**Why.**
+- In the gpt-oss-20b medium run, 27 of 72 fault attempts typed `lrl submit ...` as text instead of
+  running it.
+- CLAUDE.md's Phase 2 spec asks for a `submit(root_cause_model, root_cause_columns, verdict)` tool.
+  We had built it as a shell command.
+- Fixing it before any training run keeps RL gains from being mostly "learned to run the command".
+
+**What.**
+- `lineagerl/env/submit_tool.py`: a verifiers `Toolset` (an MCP server launched per rollout on the
+  evaluator, never in the agent's sandbox) with one `@vf.tool`, `submit(verdict, root_cause_model,
+  root_cause_columns)`.
+  - It validates the input and returns an error the model can act on: an unknown verdict, a fault
+    without a model, a model name not in the project, or `no_fault` with a model.
+  - It records the last valid call in the shared rollout state (`LineageState`), which `finalize`
+    reads.
+- The prompt says to call the tool, and that writing the call in a message does not count.
+- `lrl submit` still works as a fallback when the tool was never called. The gold check, the audits
+  and old scripts write that file.
+  - `trace.info["submission_source"]` records which path was used ("submit tool", "lrl submit",
+    "none"), and `submit_tool_calls` how many calls were made.
+- `taskset.task.submit = "cli"` restores the 0.0.1–0.0.4 behaviour, for comparisons with the runs
+  logged above.
+
+**Checks.**
+- 36 unit tests pass.
+- A direct tool test covers all four rejections and both valid verdicts.
+- The tool's MCP schema lists `verdict`, `root_cause_model` and `root_cause_columns`.
+- Docker end to end with the scripted model: PASS. The agent was offered `bash`, `edit` and
+  `submit`; it made 1 `submit` call per task, the submission source was the tool, and success was
+  1.0 on 2 of 2.
+- `vf-validate` `test_medium` -n 3: valid_rate 1.0.
+- A first attempt failed: verifiers starts a toolset with `python -m <module>`, so the tool needed
+  its own module with a `__main__` entry point.
+
+**Effect on results.** Every run logged so far used the shell-submit mode (v1). They stay as logged
+and are labelled as harness v1.
+
 ## 2026-12-13: Phase 5, gpt-oss-20b on `test_medium`, 20 tasks × 4 attempts
 
 **Run.** Hosted eval `lca3jdicjm0gcwjy13m66acv` (Hub 0.0.4), the same 20 tasks and settings as
