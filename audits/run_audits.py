@@ -328,6 +328,10 @@ TASKS = [  # (task_seed, settings): every template, a spread of fault types, one
     (904, Settings(template="saas_billing", n_models=25, fault_type="dedup_wrong_key", fault_depth=2, symptom_style="test_fail")),
     (905, Settings(template="ad_spend", n_models=20, fault_type="schema_change_mishandled", fault_depth=2)),
     (906, Settings(template="ad_spend", n_models=20, false_alarm=True)),
+    # added with generator g3.0: the held-out template, and a large padded project
+    (907, Settings(template="logistics", n_models=30, fault_type="wrong_join_key", fault_depth=2)),
+    (908, Settings(template="ecommerce", n_models=120, fault_type="truncating_cast", fault_depth=3, fanout=2,
+                   n_suspects=3)),
 ]
 
 
