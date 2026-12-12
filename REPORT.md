@@ -188,9 +188,30 @@ Under the 30 s target up to 200 models. dbt start-up is about 10 s; each model a
 
 ## Phase 5: baselines
 
-Not run yet. Planned: gpt-oss-20b and gpt-6-luna on the medium tier (20 tasks × 4 attempts), a
-difficulty curve (10 tasks per tier × 2), the held-out split if the budget allows, and a small
-`bash` vs `lineage_tools` comparison.
+Hosted evals on the Hub build. Settings: `bash` harness, 40 turns, temperature 1.0, max_tokens 8192.
+pass@1 has a 95% task-level bootstrap interval. pass@k is the unbiased estimator; pass^k means all
+k attempts succeed. False alarms are reported separately.
+
+### gpt-6-luna, `test_medium`, 20 tasks × 4 attempts (solvability check)
+
+| Model | Fault tasks | pass@1 [95% CI] | pass@4 | pass^4 | Root cause | Evidence recall | False alarms correct |
+|---|---|---|---|---|---|---|---|
+| gpt-6-luna | 18 | 0.93 [0.86, 0.99] | 1.00 | 0.78 [0.56, 0.94] | 0.94 | 0.99 | 8/8 |
+
+- Every fault type was solved at least once in 4 attempts, so the medium tier is solvable.
+- **All 5 failed attempts patched a model downstream of the root cause.** Each patch made the
+  symptom go away and passed every dbt test. The grader still scored them 0, either because the
+  root cause was wrong or because the fix failed on the held-out seed. This is the shortcut the
+  environment is built to penalise, and a strong model still takes it 6% of the time.
+- Medium is close to saturated for luna, as the probe predicted. Harder tiers are where strong
+  models separate.
+
+### gpt-oss-20b (learnability band): not measured yet
+
+A 3-task cost probe solved 3/3, but all three were `wrong_join_key`, the most visible fault (see
+the decision log), so it says nothing about the band. A 20-task run costs about $0.40 at $0.02 per
+attempt, more than the balance left. Still pending: the difficulty curve, the held-out split, and
+`bash` vs `lineage_tools`.
 
 ## Costs
 
@@ -200,6 +221,7 @@ difficulty curve (10 tasks per tier × 2), the held-out split if the budget allo
 | 2026-12-12 | Pre-baked sandbox image upload (232 MB compressed; storage $0.10/GiB/month) | $0.0007 |
 | 2026-12-12 | Phase 4 hosted smoke: gpt-6-luna, `test_easy`, 5 × 1 | $0.0084 inference + ~$0.01 sandboxes |
 | 2026-12-12 | Phase 5 cost probe: gpt-oss-20b, `test_medium`, 3 × 1 (all `wrong_join_key`; see decision log) | $0.058 inference |
+| 2026-12-12 | Phase 5: gpt-6-luna, `test_medium`, 20 × 4 | $0.29 inference + ~$0.001 sandboxes |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.

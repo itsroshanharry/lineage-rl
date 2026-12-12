@@ -2,6 +2,46 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Phase 5, gpt-6-luna on `test_medium`, 20 tasks × 4 attempts
+
+**Run.** Hosted eval `z6imitius446nyxbqlw7mlvw`, Hub 0.0.3 (stratified order), temperature 1.0,
+max_tokens 8192, 40 turns. 80 attempts, 0 errors, 17 minutes wall time.
+- **Cost:** $0.29 inference, about $0.0036 per attempt. Medium tasks are about 2× the easy-tier
+  smoke run per attempt. Sandbox billing was about $0.001. Wallet $0.66 → $0.38.
+- Fault tasks (18): **pass@1 0.93 [0.86, 0.99]**, pass@4 1.00, pass^4 0.78 [0.56, 0.94].
+  - Root cause named correctly in 0.94 of attempts.
+  - Evidence recall 0.99; unsupported-correct 0.00.
+  - 0 turn-cap hits.
+- False alarms (2 tasks, 8 attempts): 8/8 said `no_fault` with no edits.
+- Every fault type has pass@4 1.0. Gaps (pass@4 − pass@1): `dropped_coalesce` and
+  `schema_change_mishandled` 0.25; `fanout_double_count` and `wrong_fallback_after_rename` 0.12;
+  the rest 0.
+
+**All 5 failed attempts patched downstream of the root cause.** This is exactly the shortcut the
+grader exists to catch:
+- `ecommerce-7100000021` (schema change at `stg_store_orders`), 2 attempts.
+  - One attempt patched `int_customer_first_orders`, so the root cause was wrong.
+  - The other named the right model but fixed it with a guessed default (`'completed'`), which
+    failed on the held-out seed.
+- `ecommerce-7100000012` (fallback at `stg_store_orders`): patched `int_customer_first_orders`.
+- `saas_billing-7100000037` (dropped COALESCE at `stg_invoices`): patched `int_invoices_net`.
+- `ad_spend-7100000017` (fan-out at `stg_campaigns`): patched `stg_campaigns_checked`.
+- In each case the downstream patch made the symptom go away and the tests pass, and the grader
+  still scored it 0.
+
+**Leak check.** I scanned all 80 traces' commands.
+- The only out-of-project reads were `git log` and `cat git_log.txt`. That is the generated fake
+  history, which is part of the task and may contain distractors.
+- No access to `/opt`, the grader, an answer, or `target/` manifests beyond the project.
+- 961 of about 1,190 calls were `lrl` (read, sql, build, submit).
+
+**Reading.**
+- Medium is close to saturated for luna, as the probe predicted (about 96% on probe-sized tasks).
+  Strong models need the hard tier or harder settings.
+- Learnability for a small model is still unmeasured. The gpt-oss-20b probe (3/3, all
+  `wrong_join_key`) is too small and too narrow to use. A 20-task 20b run costs about $0.40 at
+  $0.02 per attempt, which is more than the $0.38 left.
+
 ## 2026-12-12: gpt-oss-20b cost probe; fixed splits now served in stratified order
 
 **Run.** Hosted eval `pn2tgggfni0cuxrg8td5xo2m`: gpt-oss-20b, `test_medium`, 3 tasks × 1 attempt,
