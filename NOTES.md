@@ -70,6 +70,25 @@ funnels).
   The sqlglot cross-check agrees on every column (16,508 at 300 models), and all 4 template
   self-checks pass.
 
+**Phase 1 exit rerun on g3.0** (`scripts/generate.py --n 1000 --seed0 100000`, commit dd70438):
+- All four exit criteria pass: 1,000/1,000 generated, 0 errors (12 needed a retry); 903 fault tasks
+  and 97 false alarms; mean 2.6 s per task (p95 7.9 s, max 19 s); `n_models` within ±2 of the target
+  on 982/1,000.
+- Root cause in the padding, by size: 15–30: 5/324; 31–80: 39/200; 81–150: 54/142;
+  151–301: 118/237 (it was 75/903 overall on g2.3).
+
+**Split manifests** (generator g3.0, `lineagerl/env/manifests/`), 0 candidates skipped in each:
+
+| Split | Tasks | Faults / false alarms | Median models | Median candidates upstream of symptom | Root cause in padding |
+|---|---|---|---|---|---|
+| `test_easy` | 50 | 49 / 1 | 20 | 14 | 0/49 |
+| `test_medium` | 50 | 44 / 6 | 80 | 16 | 13/44 |
+| `test_hard` | 50 | 45 / 5 | 200 | 33 | 20/45 |
+| `test` | 60 (30 logistics, 30 held-out fault types) | 58 / 2 | 51 | 16 | 20/58 |
+
+- The false-alarm share is drawn at 10% per task, so small splits vary: `test_easy` got 1 in 50.
+  Kept as drawn rather than re-rolled. Report false alarms separately, never as a pooled rate.
+
 **Held-out template `logistics`** (shipments, carrier tracking, freight invoices, warehouses): all 12
 fault types are detectable in the self-check, and the in-process build matches dbt. One fix during the
 self-check: `dedup_wrong_key` and the exception-count `reversed_case_branch` changed no mart (the
