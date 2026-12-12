@@ -38,6 +38,8 @@ def main() -> int:
 
     from lineagerl.env.taskset import LineageTaskset, LineageTasksetConfig, _generated
 
+    if not a.image and a.runtime == "docker":
+        a.image = "python:3.12-slim-bookworm"  # local Docker cannot pull the default prime/ image
     cfg = LineageTasksetConfig(seed=a.seed, tools=a.tools, n_models=[15, 20])
     ts = LineageTaskset(cfg)
     answers = []

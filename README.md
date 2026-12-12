@@ -35,8 +35,15 @@ vf-run lineage-rl -m <model> -n 20 -r 4 \
 vf-run lineage-rl -m <model> -n 20 --env.taskset.split test_medium --env.taskset.tools lineage
 ```
 
-`docker` also works as the runtime. Grading always runs in a second, fresh sandbox; a run that asks
-to grade a tool-using agent in its own sandbox is refused before the model is called.
+Sandboxes boot from a public pre-baked image, `prime/itsroshanharry/lineagerl-sandbox:dbt1.12.8-r1`
+([`lineagerl/harness/sandbox.Dockerfile`](lineagerl/harness/sandbox.Dockerfile)). It holds the pinned
+dbt toolchain and nothing task-specific, so a sandbox is ready in about 11 s and installs nothing
+while a task runs. Each task's project is written at setup.
+
+`docker` also works as the runtime. Add `--env.taskset.image python:3.12-slim-bookworm` and setup
+pip-installs the same pins, or build the Dockerfile locally and pass its tag. Grading always runs in
+a second, fresh sandbox; a run that asks to grade a tool-using agent in its own sandbox is refused
+before the model is called.
 
 ### Splits
 

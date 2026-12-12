@@ -40,7 +40,12 @@ from lineagerl.generator.project import files_digest
 from lineagerl.grader import evidence as EV
 from lineagerl.grader import grade as G
 
-IMAGE = "python:3.12-slim-bookworm"
+BAKED_IMAGE = "prime/itsroshanharry/lineagerl-sandbox:dbt1.12.8-r1"
+"""Public Prime image built from lineagerl/harness/sandbox.Dockerfile: the pinned dbt toolchain is already
+installed, so setup installs nothing (measured on Prime: setup 11 s instead of 45 s)."""
+PLAIN_IMAGE = "python:3.12-slim-bookworm"
+"""For runtimes that cannot pull Prime images (local Docker): setup then pip-installs the same pins."""
+IMAGE = BAKED_IMAGE
 WORKDIR = "/work"
 PROJECT = f"{WORKDIR}/project"
 SUBMISSION = f"{WORKDIR}/submission.json"
@@ -379,9 +384,10 @@ class LineageTasksetConfig(vf.TasksetConfig):
     agent_user: bool = True
     """Run the agent as an unprivileged user (cannot touch the tools, Python or the grader's code)."""
     image: str = IMAGE
-    """Sandbox image for the agent and the grader. The pre-baked image (lineagerl/harness/sandbox.Dockerfile)
-    already holds the pinned dbt toolchain, so setup installs nothing; any other Python 3.12 image works
-    too, and setup then pip-installs the pins (needs network during setup)."""
+    """Sandbox image for the agent and the grader. The default is the pre-baked Prime image (the pinned dbt
+    toolchain is already installed, so setup installs nothing). With the docker runtime, pass
+    "python:3.12-slim-bookworm" (setup then pip-installs the same pins) or a local build of
+    lineagerl/harness/sandbox.Dockerfile."""
     task: LineageTaskConfig = LineageTaskConfig()
 
 

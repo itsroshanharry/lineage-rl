@@ -2,6 +2,47 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Pre-baked sandbox image (R1): setup 45 s → 11 s on Prime
+
+**Why.** Every sandbox, the agent's and the grader's, pip-installed dbt during setup, so every
+attempt paid that install. At RL scale (thousands of attempts, two sandboxes each) that is wasted
+time, and it is the practice the GLM report and Prime's own `tmax` environment avoid.
+
+**What.**
+- `lineagerl/harness/sandbox.Dockerfile`: `python:3.12-slim-bookworm` plus the pinned toolchain in
+  `/opt/lrl/venv` and the `agent` user.
+- **Nothing task-specific is baked in.** Each task's project, `lrl` and the grader's files are
+  still written at setup, so one image serves every task and holds no answers.
+- Setup already skipped the install when the venv had exactly the pinned versions. Each trace now
+  records `toolchain` ("pre-baked in the image" or "installed in setup").
+
+**Steps.**
+1. Built locally in Docker in the Codespace: 731 MB unpacked.
+   - E2E PASS, `bash`/lineage, 2 tasks, toolchain pre-baked.
+   - Setup time was not comparable: the equivalent-fix audit shared the 2 cores.
+2. Pushed with `prime images push lineagerl-sandbox:dbt1.12.8-r1 --dockerfile sandbox.Dockerfile
+   --public`: `prime/itsroshanharry/lineagerl-sandbox:dbt1.12.8-r1`, 232 MB compressed.
+   - Storage is about $0.02 a month.
+   - Public, so hosted runs and Hub users can pull it. It contains no task data.
+3. **Prime E2E with the image:** PASS, `bash`/basic, 1 task.
+
+| | Before (pip install) | Pre-baked image |
+|---|---|---|
+| Agent sandbox setup (install, project, prebuild) | 45 s | **11.3 s** |
+| Scoring (grading sandbox setup + grade) | 39 s | **16.6 s** |
+| Whole rollout, scripted model | about 112 s | **74 s** |
+
+**Decision.** The pre-baked image is now the taskset's default image.
+- Local Docker cannot pull `prime/` images. There, pass `--env.taskset.image
+  python:3.12-slim-bookworm` (setup pip-installs the same pins) or a local build.
+  `scripts/e2e_scripted.py` does this for Docker automatically.
+- Both sandboxes were already offline after setup (`network.allow = []`). Now nothing is downloaded
+  at all while a task runs.
+
+**Codespace note.** The Codespace restarted at some point and came back with MTU 1500;
+`postStartCommand` did not re-apply 1400. Set it again by hand (`sudo ip link set eth0 mtu 1400`)
+after PyPI timeouts reappeared.
+
 ## 2026-12-12: Equivalent-fix audit (R3): 158 of 158 equivalent fixes score 1.0: PASS
 
 **Why.** ELT-Bench-Verified found that most failures in an ELT benchmark were the grader's fault: it
