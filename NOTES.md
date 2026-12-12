@@ -2,6 +2,37 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Equivalent-fix audit (R3): 158 of 158 equivalent fixes score 1.0: PASS
+
+**Why.** ELT-Bench-Verified found that most failures in an ELT benchmark were the grader's fault: it
+rejected correct answers written differently. The reward-hacking audit only shows that cheats fail;
+this audit checks the opposite direction.
+
+**What** (`audits/equivalent_fixes.py`, Codespace, results in `audits/results_equivalent/`):
+- 48 tasks: every fault type × every template, 30 models each.
+- Each task gets correct fixes written differently from the reference:
+  - swapped join sides;
+  - `ifnull` or `case when x is null …` for `coalesce`;
+  - a flipped comparison and `not (x < c)`;
+  - `::` casts and `'5 hours'` interval strings;
+  - `desc nulls last`, `group by all`, `count_if` for `sum(case …)`, `case … = 0` for `nullif`;
+  - `is true` conditions;
+  - upper-case keywords;
+  - the whole model wrapped in `select * from (…) order by all`.
+
+**Result:** 160 graded fixes. All **158 that are exactly equivalent score 1.0**, so there are 0
+grader false negatives.
+
+**One kept caveat.** The 2 fixes labelled "numeric" compute the same formula through another type:
+`* 0.001` instead of `/ 1000.0`.
+- On `saas_billing` it still scores 1.0.
+- On `logistics`, `round(freight_usd * 0.001, 3)` fails the held-out check. The double
+  multiplication lands just below a rounding half-way point (for example 1.2345 → 1.234), so a few
+  values really do differ in the third decimal.
+- **Decision:** keep exact comparison and document the limit, rather than add a tolerance a
+  hard-coded or approximate answer could exploit. The canonical hash already ignores column order,
+  numeric storage type and float noise beyond 6 decimals.
+
 ## 2026-12-12: Real-project feasibility (R4): Spider 2.0-DBT projects build with our pinned dbt
 
 **Probe** (Codespace; plan item R4):

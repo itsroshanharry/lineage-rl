@@ -133,6 +133,19 @@ on both seeds). Details in `NOTES.md`.
 Known limit: a full, correct rewrite of the DAG produces correct tables, so only the 5× diff limit
 stops it. That is a choice: a correct rewrite is a fix, but not a fix at the source.
 
+### Equivalent-fix audit
+
+The reverse of the cheat audit: correct fixes written differently from the reference must score
+1.0. The motivation is ELT-Bench-Verified, which traced most of an ELT benchmark's failures to
+graders that rejected equivalent answers.
+- 160 fixes on 48 tasks (every fault type × every template). Variants include swapped join sides,
+  `ifnull` and `case when … is null` for `coalesce`, flipped comparisons, `::` casts, interval
+  strings, `group by all`, `count_if`, upper-case keywords, and the whole model wrapped in a
+  subquery with `order by all`.
+- **All 158 exactly equivalent fixes score 1.0.**
+- Limit: one of 2 numerically different fixes (`* 0.001` for `/ 1000.0` before a `round`) fails on
+  `logistics`, because a few values cross a rounding boundary. Comparison stays exact by design.
+
 ### Soak test
 
 1,000 grades on Linux: 500 reference fixes and 500 known-wrong fixes (333 no-op, 167 downstream
