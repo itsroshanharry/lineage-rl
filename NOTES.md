@@ -2,6 +2,29 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Template 3, `ad_spend`; Linux parity on all three templates
+
+- **`ad_spend`.** Campaigns (SCD); Google spend in micros; Meta spend with an API v2 migration
+  (renamed date column, new amount column, weekly legacy rows); a conversion pixel that re-sends
+  events; FX rates. 22 core models, 6 marts, 15 sites covering all 12 fault types.
+- **Fix: one site was undetectable on the first self-check.** `dropped_coalesce` in
+  `int_campaign_results` never fired, because every campaign with spend also had conversions.
+  Rather than drop the site, the data was made realistic: awareness campaigns run no conversion
+  pixel, so some campaigns have spend and no conversions. The self-check then passed, and the
+  other two templates still pass.
+- **dbt parity on Linux** (Codespace, `tests/dbt_parity.py`, structure seed 1, data seed 11):
+  18/18 cases identical (all table hashes and failing tests). Each template was checked clean plus
+  5 fault cases: dropped_coalesce, fanout, tz, schema change and dedup, where present.
+- **Grid of 90 tasks over the three templates:** 90/90 generated, 0 errors, mean 2.1 s.
+  - Achieved depth 0–8.
+  - Requested style honoured on ecommerce 19/28, saas 23/27 and ad_spend 26/29.
+- **Depth 0 exists.** A `test_fail` symptom can name a test on the faulty model itself, for example
+  `unique_int_subscription_billings_subscription_id` for a grain fault. It is kept: it is a real,
+  easy case. It is recorded as depth 0, and tiers use achieved depth.
+- **Codespace sync.** `git pull` inside the Codespace has no credentials over `gh codespace ssh`,
+  so the sources are copied in with `gh codespace cp` (the owner's `gh` login). Making `git pull`
+  work there is still to do.
+
 ## 2026-12-12: Template 2, `saas_billing`
 
 - **The template.** Accounts (SCD), plans priced in cents, subscriptions with a legacy plan column,
