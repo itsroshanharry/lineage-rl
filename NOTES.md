@@ -2,6 +2,26 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Moved to a new Prime account (`itsroshanharry2`)
+
+**Why.** The original account's billing was suspended after three failed top-up attempts. The
+checkout was being blocked by a browser extension. Support was emailed with no reply after 4 days.
+I checked Prime's terms of service (updated 4 Nov 2026) first: nothing forbids a second account, and
+there is no linked-account suspension clause.
+
+**What moved.**
+- Pre-baked image re-pushed: `prime/itsroshanharry2/lineagerl-sandbox:dbt1.12.8-r1`. It is public,
+  232 MB, and built from the same Dockerfile and pins.
+- `taskset.BAKED_IMAGE` and the README now point to the new image.
+- Hub: a new private environment `itsroshanharry2/lineage-rl` at 0.0.4. The old
+  `.prime/.env-metadata.json` (env `jeqe2wltm7540jaaas5p05rx`) was set aside because the CLI
+  tried to push to it as a collaborator.
+- The CLI is logged in locally and in the Codespace, and the Codespaces secret is updated.
+
+**What stays valid.** Every result logged so far: the Phase 4 smoke and the Phase 5 luna and 20b
+runs (versions 0.0.2–0.0.3 under `itsroshanharry`). The task content, grader and image contents are
+unchanged; only the namespace moved. Their run ids stay in this log.
+
 ## 2026-12-12: Phase 5, gpt-6-luna on `test_medium`, 20 tasks × 4 attempts
 
 **Run.** Hosted eval `z6imitius446nyxbqlw7mlvw`, Hub 0.0.3 (stratified order), temperature 1.0,

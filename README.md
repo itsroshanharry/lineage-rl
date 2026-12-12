@@ -23,7 +23,7 @@ compared by hash with the reference fix. No LLM judge is involved.
 ## Running it
 
 ```bash
-prime env install itsroshanharry/lineage-rl
+prime env install itsroshanharry2/lineage-rl
 
 # One fixed tier, a bash agent, Prime sandboxes for the agent and the grader
 vf-run lineage-rl -m <model> -n 20 -r 4 \
@@ -35,7 +35,7 @@ vf-run lineage-rl -m <model> -n 20 -r 4 \
 vf-run lineage-rl -m <model> -n 20 --env.taskset.split test_medium --env.taskset.tools lineage
 ```
 
-Sandboxes boot from a public pre-baked image, `prime/itsroshanharry/lineagerl-sandbox:dbt1.12.8-r1`
+Sandboxes boot from a public pre-baked image, `prime/itsroshanharry2/lineagerl-sandbox:dbt1.12.8-r1`
 ([`lineagerl/harness/sandbox.Dockerfile`](lineagerl/harness/sandbox.Dockerfile)). It holds the pinned
 dbt toolchain and nothing task-specific, so a sandbox is ready in about 11 s and installs nothing
 while a task runs. Each task's project is written at setup.

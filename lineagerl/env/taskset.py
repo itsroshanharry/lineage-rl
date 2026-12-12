@@ -40,7 +40,7 @@ from lineagerl.generator.project import files_digest
 from lineagerl.grader import evidence as EV
 from lineagerl.grader import grade as G
 
-BAKED_IMAGE = "prime/itsroshanharry/lineagerl-sandbox:dbt1.12.8-r1"
+BAKED_IMAGE = "prime/itsroshanharry2/lineagerl-sandbox:dbt1.12.8-r1"
 """Public Prime image built from lineagerl/harness/sandbox.Dockerfile: the pinned dbt toolchain is already
 installed, so setup installs nothing (measured on Prime: setup 11 s instead of 45 s)."""
 PLAIN_IMAGE = "python:3.12-slim-bookworm"
