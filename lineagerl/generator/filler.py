@@ -58,6 +58,15 @@ def _passthrough(cols: list[Col]):
     return [E(c.name, kind=c.kind, role=c.role) for c in cols]
 
 
+def _step_name(spec: ProjectSpec, topic: str, rng: random.Random) -> str:
+    """`int_<topic>_<suffix>`, preferring an unused suffix word over a numeric suffix."""
+    free = [s for s in SUFFIXES if f"int_{topic}_{s}" not in spec.models]
+    if free:
+        return f"int_{topic}_{rng.choice(free)}"
+    a, b = rng.sample(SUFFIXES, 2)
+    return _uniq(spec, f"int_{topic}_{a}_{b}")
+
+
 def _uniq(spec: ProjectSpec, base: str) -> str:
     if base not in spec.models:
         return base
@@ -110,7 +119,7 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
         cur = start
         money_touched = False
         for k in range(steps):
-            name = _uniq(spec, f"int_{anchor.topic}_{rng.choice(SUFFIXES)}")
+            name = _step_name(spec, anchor.topic, rng)
             cols = _cols(spec, cur)
             money = [c for c in cols if _role(c, "money")]
             dates = [c for c in cols if c.kind == "date"]
@@ -190,7 +199,10 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
         group = rng.sample(cats, min(len(cats), rng.choice([1, 1, 2])))
         aggs = [E(f"total_{c.name}", f"sum({c.name})", c.kind, c.role, [c.name]) for c in measures]
         aggs.append(E(f"n_{anchor.topic}", "count(*)", "int", "count", []))
-        spec.aggregate(_uniq(spec, f"{anchor.topic}_by_{'_'.join(group)}"), "marts", cur, group, aggs)
+        mart = f"{anchor.topic}_by_{'_'.join(group)}"
+        if mart in spec.models:  # name it after the branch's last step instead of numbering it
+            mart = f"{anchor.topic}_{cur.rsplit('_', 1)[-1]}_by_{'_'.join(group)}"
+        spec.aggregate(_uniq(spec, mart), "marts", cur, group, aggs)
         info["branches"] += 1
     return info
 

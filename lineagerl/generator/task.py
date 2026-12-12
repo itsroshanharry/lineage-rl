@@ -22,7 +22,7 @@ from lineagerl.generator.filler import grow, prune
 from lineagerl.generator.ir import refs_in
 from lineagerl.generator.project import files_digest, render_files
 
-GENERATOR_VERSION = "g2.1"
+GENERATOR_VERSION = "g2.2"
 FAULT_TYPES = [
     "wrong_join_key", "off_by_one_filter", "dropped_coalesce", "truncating_cast", "wrong_fallback_after_rename",
     "fanout_double_count", "timezone_date_boundary", "dedup_wrong_key", "unit_currency_mixup",
@@ -123,7 +123,9 @@ def _vague(ca, ra, cb, rb, model, rng) -> str | None:
         if abs(pct) < 0.5:
             continue
         approx = round(abs(pct)) if abs(pct) < 10 else 5 * round(abs(pct) / 5)
-        return (f"A stakeholder reports: \"the total {c.replace('_', ' ')} in `{model.name}` looks about "
+        label = (f"number of {c[2:]}" if c.startswith("n_") else c.replace("_", " ") if c.startswith("total_")
+                 else f"total {c}").replace("_", " ")
+        return (f"A stakeholder reports: \"the {label} in `{model.name}` looks about "
                 f"{max(approx, 1)}% too {'low' if pct < 0 else 'high'} compared with what we expected.\" "
                 f"Nobody has said which part of the pipeline is responsible.")
     return None
