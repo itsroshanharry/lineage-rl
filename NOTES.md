@@ -2,6 +2,20 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Phase 2 exit: one task end to end in a Prime sandbox: PASS
+
+- `scripts/e2e_scripted.py --harness bash --tools basic --runtime prime --n 1`, run from the
+  Codespace with the scripted stand-in model (no inference). Task `ecommerce-7000021`: reward 1.0,
+  graded in a fresh Prime sandbox (solver marker absent), 0 errors.
+- Timing: boot 4.7 s, setup 45 s (pinned dbt install, project, prebuild), agent 21 s, finalize 1.9 s,
+  scoring 39 s (grading sandbox setup plus an 8.7 s grade).
+- **Cost:** sandbox time only; the wallet showed $0.7657 before and the same right after, because
+  billing posts in batches. To be re-read and recorded here.
+- Credentials: `PRIME_API_KEY` is read from the environment: a git-ignored `.env` locally and in the
+  Codespace, and a Codespaces repository secret for future Codespace starts. `.env.example` is
+  committed with an empty value.
+- Phase 2 exit criteria are now both met (local runs in every harness, one task in a Prime sandbox).
+
 ## 2026-12-12: Phase 1 exit rerun on g2.3: PASS; grading time by project size
 
 **Exit run** (`scripts/generate.py --n 1000 --seed0 100000 --out data/phase1_exit_g23`, commit 8f1995c):
