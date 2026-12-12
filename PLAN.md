@@ -140,6 +140,11 @@ once" pitch looks synthetic, and a model can learn the generator's habits instea
    1–2 real open-source dbt projects (licences checked) and compare against the synthetic tiers.
 4. State the limitation plainly in the README's "Scope and caveats".
 
+Status (2026-12-12): step 1 done in generator g3.0 (see NOTES). It found that the search space
+upstream of the symptom stays near 15 models at every size. Follow-up before the hard tier is
+frozen for good: make large projects converge (marts whose upstream sets grow with size), then
+re-measure with `analysis/search_space.py`.
+
 ### Phase 4: Package
 `load_environment`/taskset with splits `train` (infinite), `test` (held-out template and fault
 types), and `test_easy`/`test_medium`/`test_hard`. Then `vf-validate`, a private Hub push and a

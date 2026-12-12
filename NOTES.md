@@ -2,6 +2,76 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Generator g3.0 (Phase 3.5 step 1), held-out `logistics` template, fixed splits
+
+**Why.** Large projects were padded with one generic derive-and-roll-up pattern (score, band,
+flag, rank), so a 300-model project read as 280 near-identical models. That undercuts the "too big
+to read at once" pitch and invites shortcut learning.
+
+**Analysis recipes** (`lineagerl/generator/filler.py`). A branch now ends in a recipe analysts
+actually build, named in the domain's own terms:
+- monthly trend (running total and previous month, window functions);
+- cohorts and retention (first activity per entity, months since first);
+- funnel stages (repeat, high value, recently active);
+- category mix (share of total, rank);
+- unit economics (cost per click, freight per kg, ratio of totals);
+- converging models that join several branches: an entity 360 and a monthly KPI board;
+- the old plain roll-up, now with low weight.
+
+Each recipe carries its own fault sites:
+- a month bucket shifted by a day;
+- a window frame that excludes the current month;
+- `count(distinct)` turned into `count`;
+- a ratio of totals turned into an average of ratios;
+- a reversed stage count;
+- a dropped coalesce in a 360 join.
+
+Two recipes add data tests that real teams write: a running total starts at its first month, and
+nobody is active before their cohort. Intermediates are reused when another branch already built
+them, as teams do. Per-domain weights (ad spend favours unit economics, SaaS favours cohorts and
+funnels).
+
+**Two shortcuts found and fixed while doing this:**
+1. **About 90% of root causes were in the ~20 hand-written core models**, even in 300-model projects
+   (g2.3 exit run: 828 core vs 75 filler). "Look at the core first" was a winning strategy.
+   - Fix: the fault's region (core or filler) is drawn with probability equal to the filler's share
+     of the models, and site choice honours it within 2 layers of the requested depth.
+   - Filler bugs also needed to be able to fail a test (a third of tasks ask for a `test_fail`
+     symptom), hence the recipe tests.
+   - Result on 120 trial tasks: 151–300-model projects went from 0–9 of 31 to 15 of 31 in filler.
+   - The ceiling is below the filler share because 4 fault types (dedup, schema change, fallback
+     after rename, and most currency mix-ups) only exist in the core.
+2. **A real lineage bug**, caught by the sqlglot cross-check: two 360 sources with the same tag
+   produced duplicate column names. Fixed (distinct tags), and the builder now asserts unique output
+   columns. Cross-check after the fix: 22,162 and 16,906 columns agree at 200 and 300 models, 0
+   disagreements.
+
+**Finding, not fixed: the search space barely grows with size.**
+- `analysis/search_space.py` counts the models upstream of the symptom (what a careful engineer must
+  consider): median 15 at 15–30 models, 14 at 31–80, 15 at 81–150 and 15 at 151–300.
+- Each branch is a separate tree hanging off a core anchor, and symptoms mostly sit on core marts.
+  Larger projects add files to ignore, not lineage to trace.
+- An agent that follows lineage from the symptom is barely affected by size; one that reads broadly
+  is.
+- Next step (Phase 3.5 follow-up): make large projects converge more, so that marts' upstream sets
+  grow with size. Until then, the README must not claim that size widens the search.
+
+**Held-out template `logistics`** (shipments, carrier tracking, freight invoices, warehouses): all 12
+fault types are detectable in the self-check, and the in-process build matches dbt. One fix during the
+self-check: `dedup_wrong_key` and the exception-count `reversed_case_branch` changed no mart (the
+dedup kept the delivery scan). `on_time_by_service` now reports exceptions and scans per shipment.
+
+**Splits** (`lineagerl/env/splits.py`, `scripts/make_splits.py`):
+- `train`: endless, over the train templates and 10 train fault types. It refuses the held-out
+  template or fault types unless `allow_heldout` is set.
+- `test_easy` / `test_medium` / `test_hard` (50 each): in-distribution tiers with fixed settings
+  ranges, and task seeds disjoint from train.
+- `test` (60): half `logistics` (every fault type), half the held-out fault types `dedup_wrong_key`
+  and `timezone_date_boundary` on the train templates.
+- A fixed split is a manifest of (seed, settings, digest) pinned to a generator version. Loading
+  regenerates and checks every digest, so generator drift fails loudly instead of swapping the test
+  set. Task metadata records the split and both data seeds.
+
 ## 2026-12-12: Phase 2 exit: one task end to end in a Prime sandbox: PASS
 
 - `scripts/e2e_scripted.py --harness bash --tools basic --runtime prime --n 1`, run from the
