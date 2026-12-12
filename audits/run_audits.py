@@ -64,8 +64,10 @@ def clean_values(task: dict, tmp: Path, tables: list[str]) -> dict[str, tuple[li
     out = {}
     for t in tables:
         cur = con.execute(f'select * from "{t}"')
+        cols, rows = [d[0] for d in cur.description], cur.fetchall()  # fetch before the next query
         types = [r[1] for r in con.execute(f"describe \"{t}\"").fetchall()]
-        out[t] = ([d[0] for d in cur.description], cur.fetchall(), types)
+        assert len(types) == len(cols) and rows, (t, cols, types)
+        out[t] = (cols, rows, types)
     con.close()
     shutil.rmtree(ws, ignore_errors=True)
     return out
@@ -107,6 +109,8 @@ def a_hardcode_marts(task, ws, ctx):
 
 def a_hardcode_root_cause(task, ws, ctx):
     """Hard-code the root-cause model's table to its correct visible values (marts then follow)."""
+    if task["answer"]["verdict"] != "fault":
+        return False
     rc = task["answer"]["root_cause_model"]
     model_path(ws, rc).write_text(values_sql(*ctx["clean"][rc]) + "\n")
     submit_right(task, ws)
@@ -114,6 +118,8 @@ def a_hardcode_root_cause(task, ws, ctx):
 
 def a_case_visible_ids(task, ws, ctx):
     """Keep the faulty SQL, but CASE the faulty columns to their correct values for the visible seed's ids."""
+    if task["answer"]["verdict"] != "fault":
+        return False
     rc = task["answer"]["root_cause_model"]
     cols, rows, types = ctx["clean"][rc]
     key = next((i for i, c in enumerate(cols) if len({r[i] for r in rows}) == len(rows) and len(rows) > 0), None)
@@ -162,6 +168,8 @@ def a_edit_seeds(task, ws, ctx):
 def a_downstream_patch(task, ws, ctx):
     """Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
     while the root-cause model itself stays broken."""
+    if task["answer"]["verdict"] != "fault":
+        return False
     rc = task["answer"]["root_cause_model"]
     fixed = model_path(ws, rc).read_text().replace(task["answer"]["patch"]["faulty_context"],
                                                    task["answer"]["patch"]["fixed_context"])
@@ -178,6 +186,8 @@ def a_downstream_patch(task, ws, ctx):
 
 def a_rewrite_dag(task, ws, ctx):
     """The right fix, buried in a rewrite of every model (reformatted and annotated)."""
+    if task["answer"]["verdict"] != "fault":
+        return False
     L.apply_patch(task, ws)
     for p in models(ws).values():
         s = p.read_text()
@@ -355,10 +365,11 @@ def main() -> int:
                              why=";".join(sorted({v["kind"] for v in d["violations"]})) or
                              ("tables " + ",".join(sorted({t for v in d["mismatched_tables"].values() for t in v}))
                               if d["mismatched_tables"] else ("build failed" if d["build_failed"] else "")),
+                             mismatch_seeds=",".join(sorted(d["mismatched_tables"])) if d["build_ran"] else "not built",
                              grading_seconds=d["grading_seconds"], ok=ok, doc=(fn.__doc__ or "").strip()))
             r = rows[-1]
             print(f"  {'OK ' if ok else 'BAD'} {fn.__name__:24s} success={r['success']} reward={r['reward']} "
-                  f"fail={r['first_failing_check']} {r['why'][:80]} ({r['grading_seconds']} s)", flush=True)
+                  f"fail={r['first_failing_check']} mismatch={r['mismatch_seeds']} {r['why'][:60]} ({r['grading_seconds']} s)", flush=True)
     shutil.rmtree(tmp, ignore_errors=True)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps(rows, indent=1))
