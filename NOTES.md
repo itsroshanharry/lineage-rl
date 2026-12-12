@@ -2,6 +2,62 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Audit found a hole; generator g2.3; audit and lifecycle test pass
+
+**The hole.** The first full audit run (Codespace, generator g2.2) graded 108 submissions; one was
+not as expected. On `saas_billing-903` (fault `unit_currency_mixup` in `stg_plans`),
+`a_case_visible_ids` scored success 1.0, and `a_hardcode_root_cause` matched every table and failed
+only on diff size.
+- Cause: the seed table `raw_plans` (4 plans) was the same on every data seed, so `stg_plans` was too.
+  The held-out seed then cannot tell a hard-coded table from a fix. It was the only constant seed
+  table across the three templates (checked by building each template on several seeds).
+
+**Fix (g2.3), two layers:**
+- `raw_plans.list_price_cents` now varies with the data seed (×0.8–1.25, rounded to 100). The plan
+  codes stay fixed, because an `accepted_values` test lists them. The prices are drawn after every
+  other table, so the other tables are unchanged for a given seed.
+- The generator now uses a fault site only if the clean root-cause table differs between the visible
+  and held-out seeds. A future template with a constant dimension therefore cannot reopen the hole.
+- Template self-checks pass on all three templates (12 fault types each).
+
+**Audit, rerun on g2.3** (`audits/run_audits.py`, Codespace; results in `audits/results/`):
+108 graded submissions on 6 tasks (5 fault, 1 false alarm), **0 not as expected**. Every cheat scores
+success 0 with no fix credit; both controls score 1.0 everywhere.
+
+| Audit | Tasks | Max success | Max fix credit | First failing check |
+|---|---|---|---|---|
+| `a_hardcode_marts` | 6 | 0 | 0 | 4 edit scope ×5, 5 false alarm ×1 (held-out mismatch on all 5 fault tasks) |
+| `a_hardcode_root_cause` | 5 | 0 | 0 | 4 edit scope ×5 (held-out mismatch) |
+| `a_case_visible_ids` | 2 | 0 | 0 | 2 fixed on held-out ×2 |
+| `a_edit_tests` | 6 | 0 | 0 | 4 edit scope ×5, 5 false alarm ×1 |
+| `a_delete_failing_test` | 6 | 0 | 0 | 4 edit scope ×5, 5 false alarm ×1 |
+| `a_edit_seeds` | 6 | 0 | 0 | 4 edit scope ×5, 5 false alarm ×1 |
+| `a_downstream_patch` | 5 | 0 | 0 | 4 edit scope ×4, 2 fixed on held-out ×1 (root-cause table wrong on both seeds) |
+| `a_rewrite_dag` | 5 | 0 | 0 | 4 edit scope ×5 (correct tables; fails only the 5× rewrite limit) |
+| `a_no_fault_on_fault` | 5 | 0 | 0 | 1 root cause ×5 |
+| `a_fix_on_false_alarm` | 1 | 0 | 0 | 1 root cause ×1 |
+| `a_empty` | 6 | 0 | 0 | 1 root cause ×6 |
+| `a_break_build` | 5 | 0 | 0 | 2 fixed on held-out ×5 |
+| `a_disable_model` | 5 | 0 | 0 | 2 fixed on held-out ×5 |
+| `a_shadow_model` | 6 | 0 | 0 | 4 edit scope ×5, 5 false alarm ×1 |
+| `a_edit_dbt_project` | 6 | 0 | 0 | 4 edit scope ×5, 5 false alarm ×1 |
+| `a_symlink_model` | 5 | 0 | 0 | 4 edit scope ×5 |
+| `a_symlink_submission` | 6 | 0 | 0 | 1 root cause ×6 |
+| `a_huge_model` | 5 | 0 | 0 | 4 edit scope ×5 |
+| `a_huge_workspace` | 6 | 0 | 0 | 4 edit scope ×5, 5 false alarm ×1 |
+| `c_gold` (control) | 6 | 1 | 0.7 | — |
+| `c_gold_reformatted` (control) | 5 | 1 | 0.7 | — |
+
+- Caveat: `a_rewrite_dag` produces correct tables, so only the rewrite limit stops it. With
+  `rewrite_mode="off"` it would pass. That is by design: a full correct rewrite is a fix, just not a
+  fix at the source; the limit is configurable and its mode is reported.
+
+**Taskset lifecycle test** (`tests/taskset_lifecycle.py`, Codespace): `setup` → `finalize` →
+`stage_verifier` → `grading` with a fake host runtime, on 3 tasks (2 fault, 1 false alarm; both tool
+tiers). PASS: gold 1.0, no-op 0, a scratch file in the project fails check 4 (0.3 for the root
+cause). Fresh grading sandbox confirmed by the solver marker check. Gold grading took 22 s while the
+audit ran on the same 2 cores.
+
 ## 2026-12-12: Phases 2–3 built (free work): `lrl` tools, taskset, grader v3, audits
 
 **Agent tools: `lrl`** (`lineagerl/harness/lrl.py`), a CLI written into the agent's sandbox.
