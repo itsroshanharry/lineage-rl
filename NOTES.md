@@ -2,6 +2,29 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Soak test: 1,000 grades, 0 wrong grades: PASS
+
+- `tests/soak.py`, Codespace (Linux, 2 cores), grader v3 at commit cc7e14d, on the first 500 fault
+  tasks with at most 80 models from the g2.3 exit run.
+  - All 12 fault types: 37–49 tasks each.
+  - Results: `tests/results/soak_g23_results.jsonl`.
+  - Every attempt is logged in full in the Codespace (`data/soak/logs`, 1,000 files).
+- Results:
+  - 500 reference fixes all scored success 1.0.
+  - 500 known-wrong fixes all scored success 0 with no fix credit: 333 `no_fix` and 167
+    `downstream`.
+  - First failing check on the wrong fixes: `2_fixed_on_heldout` ×349, `4_edit_scope` ×151.
+  - No flake.
+- Grading time: median 12.2 s, max 22.2 s.
+- Caveat: the `half_fix` kind never ran. Every planted patch is a single line, so it fell back to
+  `no_fix` by design. A partial fix of a one-line patch is a different wrong edit; the audit's
+  downstream and hard-coding cheats cover that ground.
+- Interruption: the SSH session running the soak dropped after 280 tasks and took the process with
+  it. It was resumed with `--resume` under `setsid nohup`; the results file has 1,000 unique
+  (task, kind) rows and no duplicates.
+- The grader has not changed since; generator g3.0 changes only the tasks. The audit is rerun on
+  g3.0 below.
+
 ## 2026-12-12: Generator g3.0 (Phase 3.5 step 1), held-out `logistics` template, fixed splits
 
 **Why.** Large projects were padded with one generic derive-and-roll-up pattern (score, band,
