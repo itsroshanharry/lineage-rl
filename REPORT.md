@@ -12,6 +12,20 @@ deterministic: the agent's `models/*.sql` are rebuilt in a fresh sandbox against
 copy of the project, on the visible data seed and on a held-out seed, and the tables are compared by
 hash with the reference fix. No LLM judge is involved.
 
+## Related work
+
+DataTrace (arXiv 2611.18926, KDD 2027) published the core idea first: root-cause localization in
+DuckDB and dbt-style pipelines with injected faults, scored on accuracy grounded in inspected
+evidence. LineageRL is positioned as complementary:
+- it grades a fix at the source, on a held-out data seed;
+- it generates tasks procedurally with settable difficulty;
+- it includes false alarms;
+- it targets RL on the Prime Hub.
+
+Evidence-path diagnostics are adapted from DataTrace. ELT-Bench-Verified's finding that most failures
+in an ELT benchmark were grader errors motivated the equivalent-fix audit. Sources and what was
+verified: [`REFERENCES.md`](REFERENCES.md).
+
 ## Phase 1: generator
 
 | Item | Result |
@@ -182,4 +196,5 @@ in the Codespace at no Prime cost.
 
 ## Build disclosure
 
-*To be written with the owner.*
+Built with Claude Code (Claude Opus 5.5) under the owner's direction; see the README's build
+disclosure for what that covers and which checks guard against one model's blind spots.

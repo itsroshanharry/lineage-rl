@@ -109,6 +109,23 @@ including hard-coded marts, a CASE on the visible seed's ids, editing or deletin
 patching downstream, shadow models, symlinks and huge outputs. A soak test of 1,000 grades (500
 right fixes, 500 wrong) gave 0 wrong grades. Details in [`REPORT.md`](REPORT.md).
 
+## Related work
+
+The closest work is **DataTrace** (Kwok, Lin and Luo, KDD 2027): agents localize root causes in
+DuckDB and dbt-style pipelines with injected faults, ranked by root-cause accuracy grounded in the
+evidence they inspected. LineageRL borrows its evidence-path diagnostics. It differs in what it
+optimizes and how it is built:
+- the headline metric is a **fix at the source, verified on held-out data**, not localization alone;
+- tasks are **generated without limit, with settable difficulty** (15 to 300 models), rather than a
+  fixed library;
+- some tasks are **false alarms**;
+- it ships as a verifiers environment for training small models.
+
+Other related benchmarks are pipeline-triage-bench (incident decisions and restraint on DuckDB/dbt),
+Spider 2.0-DBT and ELT-Bench (building dbt pipelines), and ELT-Bench-Verified, whose finding that
+most "failures" were grader errors shaped LineageRL's equivalent-fix audit. Full list, with what was
+checked: [`REFERENCES.md`](REFERENCES.md).
+
 ## History
 
 LineageRL follows a small probe. There, gpt-oss-20b fixed 8% of tasks with bash and 20 turns and 42%
@@ -128,4 +145,13 @@ root-cause model's own table too.
 
 ## Build disclosure
 
-*To be written.*
+- **Code and tasks.** The generator, grader, tools, audits and analysis were written with Claude Code
+  (Claude Opus 5.5) under the owner's direction. The owner set the design, reviewed the results and
+  made the keep, drop and fix decisions recorded in [`NOTES.md`](NOTES.md).
+- **Checks.** The same model wrote the generator, the reference fixes and the grader, so it could
+  make the same mistake in all three. The independent checks exist to catch that:
+  - real dbt builds compared with the generator's own builds;
+  - a sqlglot lineage cross-check;
+  - a reward-hacking audit and a 1,000-grade soak test;
+  - an audit of correct fixes written differently from the reference.
+- **Model choices.** Claude is not on the leaderboard.

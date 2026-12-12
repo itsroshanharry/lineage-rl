@@ -1,0 +1,110 @@
+# References
+
+Sources consulted while designing and building LineageRL, with what each one contributed. "Checked"
+means the claim was read in the source itself. "Not verified" means it came from a summary or could
+not be confirmed. Last updated 2026-12-12.
+
+## Closest related work
+
+**DataTrace: Benchmarking Data Agents for Evidence-Grounded Root-Cause Localization.**
+T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmarks Track.
+[arXiv 2611.18926](https://arxiv.org/abs/2611.18926) ·
+[project page](https://hkustdial.github.io/datatrace/) ·
+[code (anonymous review host)](https://anonymous.4open.science/r/datatrace)
+- **What it is:** agents trace a symptom to its upstream root cause in DuckDB and dbt-style pipelines
+  with injected faults, and cite the evidence they inspected. There are 83 runnable environments.
+  The ranking metric, RC@1^g, counts an answer only if it is correct and the agent inspected at least
+  half of the lineage path from symptom to fault (evidence recall ≥ 0.5). A repair check also exists
+  (repaired outputs match the reference and tests pass), but it is not used for ranking.
+- **Results (abstract, checked):** seven proprietary models average 48% root-cause accuracy, and on
+  average 18% of their correct answers lack sufficient evidence. In-loop training raised accuracy from
+  29.2% to 36.7%.
+- **Not verified:** the full list of fault operators (the page says 7, the appendix 21), the
+  per-model leaderboard values, and any licence for the code or data.
+- **Use here:** the evidence-path diagnostics (evidence recall, grounded accuracy, unsupported-correct
+  rate) are adapted from it. LineageRL differs in three ways: the headline metric is a fix at the
+  source checked on held-out data, tasks are generated procedurally with settable difficulty, and some
+  tasks are false alarms.
+
+**pipeline-triage-bench.**
+[github.com/linusdominic/pipeline-triage-bench](https://github.com/linusdominic/pipeline-triage-bench)
+(MIT)
+- **What it is:** 33 incidents on a simulated lender's DuckDB/dbt platform. Agents are scored on the
+  decision (rerun, backfill, fix, escalate or leave alone), the root cause, the end state and restraint.
+- **Use here:** its restraint scoring is close to LineageRL's false-alarm tasks.
+
+## dbt and data-pipeline benchmarks
+
+**Spider 2.0: Evaluating Language Models on Real-World Enterprise Text-to-SQL Workflows.**
+[arXiv 2411.07763](https://arxiv.org/abs/2411.07763) ·
+[github.com/xlang-ai/Spider2](https://github.com/xlang-ai/Spider2) (MIT)
+- **What it is:** the Spider 2.0-DBT subset has 68 dbt build tasks on DuckDB, made from Fivetran dbt
+  packages. The paper's count is 78; the released set is 68.
+- **Use here:** a source of real dbt projects with DuckDB data for the planned `test_real` split. It
+  is not a root-cause benchmark, so its scores are not comparable with LineageRL's.
+
+**ELT-Bench: An End-to-End Benchmark for Evaluating AI Agents on ELT Pipelines.**
+[arXiv 2504.04808](https://arxiv.org/abs/2504.04808) ·
+[github.com/uiuc-kang-lab/ELT-Bench](https://github.com/uiuc-kang-lab/ELT-Bench)
+- **What it is:** 100 pipelines built with Airbyte, dbt and Snowflake. The best agent got 3.9% of the
+  data models right in the transformation stage.
+
+**ELT-Bench-Verified: Benchmark Quality Issues Underestimate AI Agent Capabilities.**
+[arXiv 2603.29399](https://arxiv.org/html/2603.29399)
+- **Finding:** 82.7% of the 81 failed transformation tasks they audited had at least one
+  benchmark-attributable error. Most were evaluation scripts too strict about equivalent
+  representations (booleans, float tolerance, NULLs, row order). Correcting them raised the
+  transformation success rate from 22.66% to 32.51%.
+- **Use here:** this motivates LineageRL's equivalent-fix audit: correct fixes written differently
+  from the reference must still score 1.0.
+
+## Real dbt projects (candidates for `test_real`)
+
+- **Fivetran dbt packages** (all Apache-2.0):
+  [dbt_salesforce](https://github.com/fivetran/dbt_salesforce),
+  [dbt_stripe](https://github.com/fivetran/dbt_stripe),
+  [dbt_shopify](https://github.com/fivetran/dbt_shopify).
+- **[dbt-labs/jaffle-shop](https://github.com/dbt-labs/jaffle-shop):** GitHub reports no licence, so
+  it is not used.
+
+## Platform and tooling
+
+- **verifiers** (v1 API, 0.5.1):
+  [github.com/PrimeIntellect-ai/verifiers](https://github.com/PrimeIntellect-ai/verifiers). The
+  taskset, isolated scoring, `vf-run` and `vf-validate`, and the `bash` and `rlm` harnesses.
+- **[prime-rl](https://github.com/PrimeIntellect-ai/prime-rl):** pins verifiers at v0.5.1. Checked
+  2026-12-11.
+- **Prime Intellect docs:**
+  - [Images](https://docs.primeintellect.ai/sandboxes/images.md): `prime images push`, private by
+    default, referenced as `prime/<user>/<image>:<tag>`.
+  - [Sandboxes overview](https://docs.primeintellect.ai/sandboxes/overview.md): pricing, including
+    image storage at $0.10 per GiB per month.
+  - [Checkpoints and forking](https://docs.primeintellect.ai/sandboxes/checkpoints.md).
+  - [Network isolation](https://docs.primeintellect.ai/sandboxes/network-isolation.md): fully offline
+    sandboxes.
+  - [Harbor tasksets](https://docs.primeintellect.ai/verifiers/harbor.md): per-task `image` in task
+    data.
+  - [Runtimes](https://docs.primeintellect.ai/verifiers/runtimes.md).
+  - [Hosted evaluations](https://docs.primeintellect.ai/tutorials-environments/hosted-evaluations.md).
+  - **Not documented:** whether hosted evaluations can pull a private image.
+- **[`primeintellect/tmax`](https://app.primeintellect.ai/dashboard/environments/primeintellect/tmax):**
+  a Harbor taskset with prebuilt Prime images, an example of the pre-baked image practice. Its page
+  did not render for our fetch, so not verified.
+- **Pre-baked sandbox images for RL-scale rollouts:** the practice of building each task's image once
+  ahead of time, described in the agentic-coding section of the GLM technical report. Taken from the
+  owner's notes; not re-read for this project.
+- **Build stack:** [dbt-core](https://github.com/dbt-labs/dbt-core) 1.12.8,
+  [dbt-duckdb](https://github.com/duckdb/dbt-duckdb) 1.11.1, [DuckDB](https://duckdb.org) 2.0.1,
+  [sqlglot](https://github.com/tobymao/sqlglot) 30.40.0 (lineage cross-check and in-sandbox lineage
+  tools), and [uv](https://github.com/astral-sh/uv).
+
+## The owner's earlier work
+
+- **pycode-env:** `itsroshanharry/pycode-env` on the Prime Hub ·
+  [github.com/itsroshanharry/pycode-rl](https://github.com/itsroshanharry/pycode-rl). LineageRL takes
+  its grading and audit design from it: file-mode grading in a fresh sandbox, a solver marker,
+  infrastructure faults that raise rather than score 0, a reward-hacking audit, and its reporting style.
+- **tracr / LineageRL feasibility probe:** the earlier `tracr-lineagerl-probe` repository. It contributed
+  the starting generator and grader, the baseline numbers for gpt-oss-20b and gpt-6-luna, and the
+  lessons behind grader v2 (also hash the root-cause model's table; derive the faulty-column key from
+  data).
