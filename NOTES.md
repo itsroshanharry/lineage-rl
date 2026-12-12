@@ -2,6 +2,35 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: "PyPI unreachable" was an MTU problem; all three harnesses pass end to end in Docker
+
+**Cause.** Since the Codespace moved to Debian trixie, `curl https://pypi.org` from the host timed
+out, and inside containers `pip` and `curl` worked but `uv` did not. `uv -v` showed the TCP connect
+succeeding and the TLS handshake then hanging. A TLS ClientHello with a post-quantum key share
+(OpenSSL 3.5 on trixie, rustls in uv) is larger than one packet on this path; with a 1500 MTU on
+`eth0` the oversized packets are silently dropped. A container on a network with MTU 1400 worked at
+once, and so did the host after `ip link set eth0 mtu 1400`.
+- Fix: `.devcontainer/devcontainer.json` sets `eth0` to MTU 1400 on create and on every start.
+  Docker containers on the default bridge then work through path-MTU discovery (checked with `uv`).
+- This is a Codespace network quirk, not a property of the environment. Prime sandboxes are not
+  affected by it.
+
+**End to end, Docker runtime, scripted stand-in model** (`scripts/e2e_scripted.py`, no inference
+cost). The scripted model replays the reference fix through the harness's own tool loop. Each run
+covers sandbox setup (pinned dbt install, project, `lrl`), the agent loop, `finalize`, and isolated
+scoring in a fresh sandbox (solver marker absent, grader-owned projects, dbt on both data seeds).
+
+| Harness / tools | Tasks | Reward | Fresh grading sandbox | Setup | Agent | Grading build |
+|---|---|---|---|---|---|---|
+| `bash` / basic | 1 | 1.0 | yes | 58 s | 16 s | 11 s |
+| `bash` / lineage | 2 | 1.0, 1.0 | yes | 88 s | 19 s | 23–24 s (2 concurrent) |
+| `rlm` / basic | 2 | 1.0, 1.0 | yes | 132 s (incl. nano-rlm install) | 36 s | 23 s (2 concurrent) |
+
+- The driver first reported FAIL on a passing run: `traces.jsonl` has one line per episode with the
+  traces inside, and it read the episode as a trace. Fixed.
+- Phase 2 exit, local part: met. The Prime-sandbox part needs `PRIME_API_KEY` and credits, so it waits
+  for the owner.
+
 ## 2026-12-12: Audit found a hole; generator g2.3; audit and lifecycle test pass
 
 **The hole.** The first full audit run (Codespace, generator g2.2) graded 108 submissions; one was
