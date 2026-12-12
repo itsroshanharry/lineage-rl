@@ -2,6 +2,29 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Phase 1 exit rerun on g2.3: PASS; grading time by project size
+
+**Exit run** (`scripts/generate.py --n 1000 --seed0 100000 --out data/phase1_exit_g23`, commit 8f1995c):
+1,000/1,000 generated, 0 errors (15 needed a retry); all four exit criteria pass; 903 fault tasks,
+97 false alarms; 12 fault types at 8–9% each; mean 2.3 s per task (max 19 s).
+
+**Grading time** (`analysis/grading_time.py`, Codespace, 2 cores): the reference fix graded through
+the full local path (both data seeds built concurrently), 3 tasks per size setting.
+
+| n_models setting | Tasks | Median s | Max s |
+|---|---|---|---|
+| 15 | 3 | 11.0 | 12.5 |
+| 20 | 3 | 11.3 | 11.4 |
+| 30 | 3 | 12.5 | 12.6 |
+| 50 | 3 | 13.7 | 13.9 |
+| 80 | 3 | 16.2 | 16.5 |
+| 120 | 3 | 19.1 | 19.2 |
+| 200 | 3 | 24.8 | 25.1 |
+| 300 | 3 | 32.7 | 32.8 |
+
+- Under the 30 s target up to 200 models; the 300-model tier takes about 33 s. Time is dominated by dbt
+  start-up (about 10 s) plus roughly 0.07 s per model.
+
 ## 2026-12-12: "PyPI unreachable" was an MTU problem; all three harnesses pass end to end in Docker
 
 **Cause.** Since the Codespace moved to Debian trixie, `curl https://pypi.org` from the host timed
