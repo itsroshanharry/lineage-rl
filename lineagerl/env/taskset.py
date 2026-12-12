@@ -44,6 +44,8 @@ SUBMISSION = f"{WORKDIR}/submission.json"
 LRL_DIR = "/opt/lrl"
 VENV = f"{LRL_DIR}/venv"
 PY, DBT = f"{VENV}/bin/python", f"{VENV}/bin/dbt"
+LRL_BIN = "/usr/local/bin/lrl"
+PRIVATE = "/opt/lrl-private"  # root-only scratch for setup and finalize (never /tmp, which the agent can write)
 GRADE_DIR = "/opt/lrl-grade"
 SOLVER_MARKER = "/opt/lrl-solver-sandbox"  # written as root in the agent's sandbox after the agent stops
 AGENT_USER = "agent"
@@ -53,6 +55,11 @@ LRL = files("lineagerl").joinpath("harness/lrl.py").read_bytes()
 REQUIREMENTS = files("lineagerl").joinpath("harness/requirements-sandbox.txt").read_bytes()
 SANDBOX_GRADE = files("lineagerl").joinpath("grader/sandbox_grade.py").read_bytes()
 CANON = files("lineagerl").joinpath("grader/canon.py").read_bytes()
+
+KILL_USER = ("import os, pwd, sys\nuid = pwd.getpwnam(sys.argv[1]).pw_uid\n"
+             "for p in os.listdir('/proc'):\n"
+             "    try:\n        if p.isdigit() and os.stat('/proc/' + p).st_uid == uid: os.kill(int(p), 9)\n"
+             "    except OSError: pass\n")
 
 TOOLS_HELP = {
     "basic": """\
@@ -166,6 +173,13 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
                     if line.startswith("name:"))
 
     async def _install(self, runtime: vf.Runtime) -> None:
+        """Pinned dbt, duckdb and sqlglot in their own venv. Skipped when an image already has exactly
+        these versions there."""
+        pins = {k: v for k, v in (ln.split("==") for ln in REQUIREMENTS.decode().split() if "==" in ln)
+                if k in ("dbt-core", "dbt-duckdb", "duckdb", "sqlglot")}
+        check = "import importlib.metadata as m, sys; sys.exit(any(m.version(k) != v for k, v in %r.items()))" % pins
+        if (await runtime.run([PY, "-c", check], {})).exit_code == 0:
+            return
         await runtime.write(f"{LRL_DIR}/requirements.txt", REQUIREMENTS)
         await _sh(runtime, f"test -x {PY} || python3 -m venv {VENV}", "venv")
         await _sh(runtime, f"{PY} -m pip install -q --no-cache-dir --disable-pip-version-check "
@@ -181,14 +195,15 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
         cfg = {"project": PROJECT, "tools": self.data.tools, "dbt": DBT, "submission": SUBMISSION,
                "cache": "/tmp/lrl-cache"}
         entries = {f"project/{rel}": text.encode() for rel, text in t["files"].items()}
-        await runtime.write("/tmp/lrl-project.tgz", _tgz(entries))
+        await runtime.write(f"{PRIVATE}/project.tgz", _tgz(entries))
         await runtime.write(f"{LRL_DIR}/lrl.py", LRL)
         await runtime.write(f"{LRL_DIR}/config.json", json.dumps(cfg).encode())
-        await runtime.write("/usr/local/bin/lrl", f"#!/bin/sh\nexec {PY} {LRL_DIR}/lrl.py \"$@\"\n".encode())
-        await _sh(runtime, f"mkdir -p {WORKDIR} && tar -xzf /tmp/lrl-project.tgz -C {WORKDIR} && rm /tmp/lrl-project.tgz"
-                           f" && chmod 755 /usr/local/bin/lrl && chmod -R a+rX {LRL_DIR}", "write project")
+        await runtime.write(LRL_BIN, f"#!/bin/sh\nLRL_CONFIG={LRL_DIR}/config.json exec {PY} {LRL_DIR}/lrl.py \"$@\"\n"
+                            .encode())
+        await _sh(runtime, f"mkdir -p {WORKDIR} && tar -xzf {PRIVATE}/project.tgz -C {WORKDIR} && rm {PRIVATE}/project.tgz"
+                           f" && chmod 755 {LRL_BIN} && chmod -R a+rX {LRL_DIR} && chmod 700 {PRIVATE}", "write project")
         if self.config.prebuild:
-            await _sh(runtime, f"cd {PROJECT} && lrl build", "prebuild")
+            await _sh(runtime, f"cd {PROJECT} && {LRL_BIN} build", "prebuild")
         if self.data.agent_user:
             await _sh(runtime, f"id -u {AGENT_USER} >/dev/null 2>&1 || useradd -m -s /bin/bash {AGENT_USER}; "
                                f"chown -R {AGENT_USER}:{AGENT_USER} {WORKDIR}", "agent user")
@@ -201,16 +216,19 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
         t = self.generated()
         name = self.project_name(t)
         await runtime.write(SOLVER_MARKER, b"1")
+        if self.data.agent_user:
+            # Stop anything the agent left running, so nothing can change the workspace while it is read.
+            await runtime.run(["python3", "-c", KILL_USER, self.data.agent_user], {})
         ex = " ".join(f"--exclude=project/{x}" for x in ("target", "logs", f"{name}.duckdb", f"{name}.duckdb.wal",
                                                            ".user.yml"))
         # Size first (apparent bytes, so sparse files count): an agent must not be able to fill the
         # disk with the archive and turn its own failure into an infrastructure error.
-        res = await runtime.run(["sh", "-c", f"rm -f /tmp/lrl-final.tar; cd {WORKDIR} && "
+        res = await runtime.run(["sh", "-c", f"mkdir -p {PRIVATE} && chmod 700 {PRIVATE} && rm -f {PRIVATE}/final.tar; cd {WORKDIR} && "
                                  f"total=$(du -sb {ex} project | cut -f1) && echo \"size $total\" && "
                                  f"if [ \"$total\" -le {MAX_ARCHIVE_BYTES} ]; then "
-                                 f"tar --anchored {ex} -cf /tmp/lrl-final.tar project "
+                                 f"tar --anchored {ex} -cf {PRIVATE}/final.tar project "
                                  f"$( [ -e submission.json ] || [ -L submission.json ] && echo submission.json ); "
-                                 f"echo \"tar $(stat -c %s /tmp/lrl-final.tar)\"; fi"], {})
+                                 f"echo \"tar $(stat -c %s {PRIVATE}/final.tar)\"; fi"], {})
         lines = dict(ln.split(" ", 1) for ln in res.stdout.strip().splitlines() if ln.startswith(("size ", "tar ")))
         if not lines.get("size", "").isdigit():
             raise RuntimeError(f"could not measure the workspace: {res.stdout[-800:]} {res.stderr[-800:]}")
@@ -218,7 +236,7 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
         if int(lines["size"]) <= MAX_ARCHIVE_BYTES:
             if not lines.get("tar", "").isdigit():
                 raise RuntimeError(f"could not archive the workspace: {res.stdout[-800:]} {res.stderr[-800:]}")
-            data = await runtime.read("/tmp/lrl-final.tar", 2 * MAX_ARCHIVE_BYTES)
+            data = await runtime.read(f"{PRIVATE}/final.tar", 2 * MAX_ARCHIVE_BYTES)
         ws = G.collect_workspace(data, t["files"], name)
         if data is None:
             ws["violations"] = [{"kind": "workspace_too_large", "path": f"{lines['size']} bytes"}]
@@ -247,8 +265,8 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
         projects = G.grading_projects(t["files"], held, ws["model_edits"])
         entries = {f"{d}/{rel}": text.encode() for d, fs in projects.items() for rel, text in fs.items()}
         entries["sandbox_grade.py"], entries["canon.py"] = SANDBOX_GRADE, CANON
-        await runtime.write("/tmp/lrl-grade.tgz", _tgz(entries))
-        await _sh(runtime, f"rm -rf {GRADE_DIR} && mkdir -p {GRADE_DIR} && tar -xzf /tmp/lrl-grade.tgz -C {GRADE_DIR}",
+        await runtime.write(f"{PRIVATE}/grade.tgz", _tgz(entries))
+        await _sh(runtime, f"rm -rf {GRADE_DIR} && mkdir -p {GRADE_DIR} && tar -xzf {PRIVATE}/grade.tgz -C {GRADE_DIR}",
                   "stage grader")
 
     async def _check_fresh(self, runtime: vf.Runtime) -> None:
