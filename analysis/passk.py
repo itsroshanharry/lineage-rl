@@ -13,6 +13,8 @@ keyed by its directory name unless --label renames it.
   C(c, k) / C(n, k). Both need n >= k attempts on a task, so k is capped at the smallest n.
 - Intervals are percentile bootstraps over tasks (attempts stay with their task).
 - False-alarm tasks are reported as their own row, never pooled into a fault-task rate.
+- Evidence recall and the unsupported-correct rate (after DataTrace) are diagnostics; NaN on traces
+  from before they were recorded.
 - Paired comparison: the difference in pass@1 on the tasks both runs attempted, with a paired bootstrap.
 """
 from __future__ import annotations
@@ -61,6 +63,8 @@ def load_run(path: Path) -> dict:
                     "hit_turn_cap": float(m.get("hit_turn_cap", 0.0)),
                     "truncated": float(bool(tr.get("is_truncated"))),
                     "turns": float(m.get("turns_used", info.get("turns_used", 0))),
+                    "evidence_recall": float(m.get("evidence_recall", float("nan"))),
+                    "grounded": float(m.get("grounded_root_cause", float("nan"))),
                     "first_failing_check": (info.get("grade") or {}).get("first_failing_check"),
                     "tokens_in": usage.get("prompt_tokens", 0),
                     "tokens_out": usage.get("completion_tokens", 0),
@@ -90,6 +94,7 @@ def task_scores(t: dict, k: int) -> dict[str, float]:
         "root_cause": statistics.fmean(x["root_cause"] for x in a),
         "turn_cap": statistics.fmean(x["hit_turn_cap"] for x in a),
         "truncated": statistics.fmean(x["truncated"] for x in a),
+        "evidence_recall": statistics.fmean(x["evidence_recall"] for x in a),
     }
 
 
@@ -103,6 +108,10 @@ def bootstrap(values: list[float], b: int, rng: random.Random) -> tuple[float, f
 def summarise(tasks: list[dict], k: int, b: int, rng: random.Random) -> dict:
     rows = [task_scores(t, k) for t in tasks]
     out = {"tasks": len(tasks), "attempts": sum(len(t["attempts"]) for t in tasks)}
+    # DataTrace's unsupported-correct rate: among attempts with the right root cause, the share whose
+    # evidence recall is below 0.5 (diagnostic only; see lineagerl/grader/evidence.py)
+    rc_ok = [x for t in tasks for x in t["attempts"] if x["root_cause"] == 1.0]
+    out["unsupported_correct"] = (statistics.fmean(1.0 - x["grounded"] for x in rc_ok) if rc_ok else float("nan"))
     for key in rows[0]:
         vals = [r[key] for r in rows]
         out[key] = statistics.fmean(vals)
@@ -145,8 +154,8 @@ def main() -> int:
     report: dict = {}
 
     print("| Run | Fault tasks | Attempts/task | k | pass@1 [95% CI] | pass@k | pass^k | reward | root cause | "
-          "turn cap | errored attempts | dropped tasks |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+          "evidence recall | unsupported correct | turn cap | errored attempts | dropped tasks |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for name, run in runs.items():
         faults = [t for t in run["tasks"].values() if t["fault"]]
         if not faults:
@@ -159,7 +168,7 @@ def main() -> int:
                         "dropped_tasks": run["dropped_tasks"]}
         print(f"| {name} | {s['tasks']} | {'/'.join(map(str, n_att))} | {k} | {ci(s, 'pass@1')} | "
               f"{ci(s, f'pass@{k}')} | {ci(s, f'pass^{k}')} | {fmt(s['reward'])} | {fmt(s['root_cause'])} | "
-              f"{fmt(s['turn_cap'])} | {run['errored_attempts']} | {len(run['dropped_tasks'])} |")
+              f"{fmt(s['evidence_recall'])} | {fmt(s['unsupported_correct'])} | {fmt(s['turn_cap'])} | {run['errored_attempts']} | {len(run['dropped_tasks'])} |")
 
     print("\n**False alarms** (right answer: `no_fault`, no edits)\n")
     print("| Run | Tasks | Attempts | Correct |")

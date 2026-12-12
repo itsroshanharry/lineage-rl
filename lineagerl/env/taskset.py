@@ -37,6 +37,7 @@ from lineagerl.env import splits as SP
 from lineagerl.generator.domains import HELDOUT_TEMPLATES, TRAIN_TEMPLATES
 from lineagerl.generator.task import GENERATOR_VERSION, SYMPTOM_STYLES, Settings, generate_task, seed_files
 from lineagerl.generator.project import files_digest
+from lineagerl.grader import evidence as EV
 from lineagerl.grader import grade as G
 
 IMAGE = "python:3.12-slim-bookworm"
@@ -301,6 +302,10 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
             trace.info["graded_in_fresh_sandbox"] = True
         d = G.score(answer, sub, ws, results, self.config.grade_config())
         d["grading_seconds"] = round(time.time() - t0, 2)
+        # Diagnostics only (never in reward): how much of the symptom -> root-cause path the agent inspected.
+        ev = EV.evidence([n.message for n in trace.nodes], answer.get("witness_models") or [],
+                         bool(d["root_cause_correct"]))
+        trace.info["evidence"] = ev
         d["build_seconds"] = {k: v.get("seconds") for k, v in (results or {}).items()}
         trace.info["grade"] = d
         trace.info.setdefault("grading_log", []).append(
@@ -316,6 +321,8 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
             "turns_used": float(trace.info.get("turns_used", 0)),
             "hit_turn_cap": float(trace.info.get("hit_turn_cap", False)),
             "grading_seconds": d["grading_seconds"],
+            "evidence_recall": ev["evidence_recall"],
+            "grounded_root_cause": float(ev["grounded_root_cause"]),
         }
 
     @vf.reward(weight=1.0)
@@ -382,6 +389,9 @@ def make_task_data(task: dict, tools: str = "basic", agent_user: bool = True, pr
                            git_log=git_log)
     answer = {k: v for k, v in task["answer"].items() if k != "lineage"}
     answer["heldout_seed"] = task["spec"]["heldout_seed"]
+    # Evidence-path diagnostic (after DataTrace): models on the lineage path root cause -> symptom.
+    answer["witness_models"] = EV.witness_models(task["answer"].get("lineage") or {}, answer.get("root_cause_model"),
+                                                 answer.get("symptom_model"))
     spec = task["spec"]
     return LineageData(
         id=task["id"], name=task["id"], prompt=prompt,
