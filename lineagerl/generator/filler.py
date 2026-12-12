@@ -63,8 +63,9 @@ def _step_name(spec: ProjectSpec, topic: str, rng: random.Random) -> str:
     free = [s for s in SUFFIXES if f"int_{topic}_{s}" not in spec.models]
     if free:
         return f"int_{topic}_{rng.choice(free)}"
-    a, b = rng.sample(SUFFIXES, 2)
-    return _uniq(spec, f"int_{topic}_{a}_{b}")
+    pairs = [f"int_{topic}_{a}_{b}" for a in SUFFIXES for b in SUFFIXES
+             if a != b and f"int_{topic}_{a}_{b}" not in spec.models]
+    return rng.choice(pairs) if pairs else _uniq(spec, f"int_{topic}_{rng.choice(SUFFIXES)}")
 
 
 def _uniq(spec: ProjectSpec, base: str) -> str:
@@ -150,11 +151,12 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
                 spec.select(name, "intermediate", cur, _passthrough(cols), where=f"{d.name} >= date '{b}'",
                             where_sites=[site("off_by_one_filter", f"{d.name} >= date '{b}'", f"{d.name} > date '{b}'",
                                               "boundary day dropped")])
-            elif pattern == "net" and len(money) >= 2:
-                a, b2 = rng.sample(money, 2)
-                net = _uniq_col(cols, f"{a.name}_net")
+            elif pattern == "net" and (pairs := [(a, b2) for a in money for b2 in money if a is not b2
+                                                 and "_net" not in a.name + b2.name
+                                                 and f"{a.name}_net" not in {c.name for c in cols}]):
+                a, b2 = rng.choice(pairs)
                 spec.select(name, "intermediate", cur, _passthrough(cols) + [
-                    E(net, f"{a.name} - {b2.name}", "dec", "money", [a.name, b2.name])])
+                    E(f"{a.name}_net", f"{a.name} - {b2.name}", "dec", "money", [a.name, b2.name])])
             elif money:  # touch: harmless re-cast of a money column (a "suspect")
                 m = rng.choice(money)
                 exprs = [E(c.name, f"cast({c.name} as decimal(18, 2))", c.kind, c.role, [c.name], [
@@ -179,7 +181,11 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
         if dims and len(spec.models) < n_models - 1 and rng.random() < 0.3 * fanout:
             d = rng.choice(dims)
             ints = [c.name for c in cols if c.kind == "int" and c.name != d.fk]
-            name = _uniq(spec, f"int_{anchor.topic}_with_{d.model.removeprefix('stg_')}")
+            dim = d.model.removeprefix("stg_").removeprefix("int_")
+            name = f"int_{anchor.topic}_with_{dim}"
+            if name in spec.models:  # extend the step's own name: int_<topic>_<suffix>_with_<dim>
+                name = f"{cur}_with_{dim}" if not cur.endswith(f"_with_{dim}") else _step_name(spec, anchor.topic, rng)
+            name = _uniq(spec, name)
             exprs = [E(c.name, f"a.{c.name}", c.kind, c.role, [("a", c.name)]) for c in cols]
             exprs += [E(at, f"coalesce(d.{at}, 'UNKNOWN')", "str", f"cat:{at}", [("d", at)],
                         [site("dropped_coalesce", f"coalesce(d.{at}, 'UNKNOWN')", f"d.{at}",
