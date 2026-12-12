@@ -560,7 +560,12 @@ def _converge(spec, rng, name, layer, srcs, keys, e=""):
     for sname in srcs:
         for c in spec.models[sname].cols:
             seen[c.name] = seen.get(c.name, 0) + 1
-    out_name = lambda sname, c: c if seen[c] == 1 or c in keys else f"{_src_tag(sname, e)}_{c}"  # noqa: E731
+    tags, used = {}, set()
+    for i, sname in enumerate(srcs):  # distinct tags, so renamed columns can never collide
+        t = _src_tag(sname, e)
+        tags[sname] = t if t not in used else f"{t}_{i + 1}"
+        used.add(tags[sname])
+    out_name = lambda sname, c: c if seen[c] == 1 or c in keys else f"{tags[sname]}_{c}"  # noqa: E731
     cur, cur_key = srcs[0], keys[0]
     for i, (b, bkey) in enumerate(zip(srcs[1:], keys[1:]), start=1):
         last = i == len(srcs) - 1
@@ -593,8 +598,8 @@ def _recipe_entity_360(spec, cfg, cur, anchor, rng):
     """A 360 view: one row per entity, joining several per-entity summaries from different branches."""
     srcs = rng.sample(_entity_sources(spec, cfg), min(rng.choice([2, 3]), len(_entity_sources(spec, cfg))))
     e = cfg.entity.removesuffix("_id")
-    tags = [_src_tag(x, e) for x in srcs]
-    mart = _pick_name(spec, rng, [(e, "360"), (e, "health_overview"), (e, "profile")], ["_".join(tags[:2])] + tags)
+    tags = list(dict.fromkeys(_src_tag(x, e) for x in srcs))
+    mart = _pick_name(spec, rng, [(e, "360"), (e, "health_overview"), (e, "profile")], tags + ["_".join(tags[:2])])
     if not mart or (len(srcs) > 2 and f"{mart}_base" in spec.models):
         return None
     return _converge(spec, rng, mart, "marts", srcs, [cfg.entity] * len(srcs), e)
@@ -603,9 +608,9 @@ def _recipe_entity_360(spec, cfg, cur, anchor, rng):
 def _recipe_kpi_board(spec, cfg, cur, anchor, rng):
     """Monthly KPI board: several monthly series from different branches, side by side per month."""
     srcs = rng.sample(_month_sources(spec), min(rng.choice([2, 3]), len(_month_sources(spec))))
-    tags = [_src_tag(x) for x in srcs]
+    tags = list(dict.fromkeys(_src_tag(x) for x in srcs))
     mart = _pick_name(spec, rng, [("monthly", "kpis"), ("monthly", "business_review"), ("kpi", "board_monthly")],
-                      ["_".join(tags[:2])] + tags)
+                      tags + ["_".join(tags[:2])])
     if not mart or (len(srcs) > 2 and f"{mart}_base" in spec.models):
         return None
     return _converge(spec, rng, mart, "marts", srcs, [spec.models[x].grain[0] for x in srcs])

@@ -49,6 +49,7 @@ class ProjectSpec:
             assert p in self.models or p in self.seeds, (m.name, p)
         for s in m.sites:
             assert m.sql.count(s.old) == 1, (m.name, s.fault_type, s.old)
+        assert len(set(m.colnames)) == len(m.colnames), (m.name, "duplicate output columns")
         self.models[m.name] = m
         return m
 
