@@ -92,6 +92,15 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
     data.
   - [Runtimes](https://docs.primeintellect.ai/verifiers/runtimes.md).
   - [Hosted evaluations](https://docs.primeintellect.ai/tutorials-environments/hosted-evaluations.md).
+  - [Hosted Training billing](https://docs.primeintellect.ai/hosted-training/billing.md): billed per
+    GPU-hour from when the pods are ready, prorated to the second. `prime train models` showed an
+    H100 at $4.79 per GPU-hour on 2026-12-13.
+  - [Hosted RL](https://docs.primeintellect.ai/hosted-training/hosted-rl.md) and
+    [models](https://docs.primeintellect.ai/hosted-training/models.md): `prime train` configs.
+  - [FAQ](https://docs.primeintellect.ai/faq.md): on-demand GPU pods.
+    - Credits are deducted every minute while a pod runs.
+    - Pods are deleted when credits run out.
+    - Spot instances can be up to 90% cheaper but can be interrupted.
   - **Not documented:** whether hosted evaluations can pull a private image.
 - **[`primeintellect/tmax`](https://app.primeintellect.ai/dashboard/environments/primeintellect/tmax):**
   a Harbor taskset with prebuilt Prime images, an example of the pre-baked image practice. Its page
