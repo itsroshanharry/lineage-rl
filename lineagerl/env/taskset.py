@@ -175,23 +175,26 @@ class LineageTask(vf.Task[LineageData, vf.State, LineageTaskConfig]):
         return next(line.split(":", 1)[1].strip() for line in t["files"]["dbt_project.yml"].splitlines()
                     if line.startswith("name:"))
 
-    async def _install(self, runtime: vf.Runtime) -> None:
+    async def _install(self, runtime: vf.Runtime) -> bool:
         """Pinned dbt, duckdb and sqlglot in their own venv. Skipped when an image already has exactly
         these versions there."""
         pins = {k: v for k, v in (ln.split("==") for ln in REQUIREMENTS.decode().split() if "==" in ln)
                 if k in ("dbt-core", "dbt-duckdb", "duckdb", "sqlglot")}
         check = "import importlib.metadata as m, sys; sys.exit(any(m.version(k) != v for k, v in %r.items()))" % pins
         if (await runtime.run([PY, "-c", check], {})).exit_code == 0:
-            return
+            return False  # pre-baked image: nothing to install
         await runtime.write(f"{LRL_DIR}/requirements.txt", REQUIREMENTS)
         await _sh(runtime, f"test -x {PY} || python3 -m venv {VENV}", "venv")
         await _sh(runtime, f"{PY} -m pip install -q --no-cache-dir --disable-pip-version-check "
                            f"-r {LRL_DIR}/requirements.txt", "pip install (dbt, duckdb, sqlglot)")
+        return True
 
     # ------------------------------------------------------------------ lifecycle
     async def setup(self, trace: vf.Trace, runtime: vf.Runtime) -> None:
         t0 = time.time()
-        await self._install(runtime)
+        installed = await self._install(runtime)
+        trace.info["toolchain" if "lrl_workspace" not in trace.info else "grader_toolchain"] = (
+            "installed in setup" if installed else "pre-baked in the image")
         if "lrl_workspace" in trace.info:
             return  # the grading sandbox: only dbt is needed; stage_verifier writes the grader's files
         t = self.generated()
@@ -375,11 +378,15 @@ class LineageTasksetConfig(vf.TasksetConfig):
     false_alarm_rate: float = 0.1
     agent_user: bool = True
     """Run the agent as an unprivileged user (cannot touch the tools, Python or the grader's code)."""
+    image: str = IMAGE
+    """Sandbox image for the agent and the grader. The pre-baked image (lineagerl/harness/sandbox.Dockerfile)
+    already holds the pinned dbt toolchain, so setup installs nothing; any other Python 3.12 image works
+    too, and setup then pip-installs the pins (needs network during setup)."""
     task: LineageTaskConfig = LineageTaskConfig()
 
 
 def make_task_data(task: dict, tools: str = "basic", agent_user: bool = True, prebuilt: bool = True,
-                   split: str = "train") -> LineageData:
+                   split: str = "train", image: str = IMAGE) -> LineageData:
     files_ = task["files"]
     git_log = ("A pasted git log of recent changes is in git_log.txt; it may or may not be relevant.\n"
                if "git_log.txt" in files_ else "")
@@ -401,7 +408,7 @@ def make_task_data(task: dict, tools: str = "basic", agent_user: bool = True, pr
               "fault_type": answer.get("fault_type"), "symptom_style": answer.get("symptom_style_used"),
               "template": spec["settings"]["template"], "root_cause_region": answer.get("root_cause_region"),
               "visible_seed": spec["visible_seed"], "heldout_seed": spec["heldout_seed"]},
-        image=IMAGE, workdir=PROJECT,
+        image=image, workdir=PROJECT,
         agent_user=AGENT_USER if agent_user else None,
         scoring=vf.ScoringConfig(mode="isolated"),
         resources=vf.TaskResources(cpu=2, memory=4, disk=5),
@@ -442,7 +449,7 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
                 t = generate_task(seed, s)
             except Exception:  # noqa: BLE001 - a settings combination without a valid task is skipped, deterministically
                 continue
-            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, "train"), c.task)
+            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, "train", c.image), c.task)
 
     def _load_fixed(self, split: str) -> Iterator[LineageTask]:
         c, m = self.config, SP.manifest(split)
@@ -453,7 +460,7 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
             t = generate_task(e["task_seed"], Settings(**e["settings"]))
             if t["answer"]["original_digest"] != e["digest"]:
                 raise ValueError(f"{split}/{e['id']}: regenerated task differs from the manifest (generator drift)")
-            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, split), c.task)
+            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, split, c.image), c.task)
 
 
 class LineageEnvConfig(vf.EnvConfig):

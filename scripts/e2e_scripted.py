@@ -33,6 +33,7 @@ def main() -> int:
     ap.add_argument("--mode", default="gold", choices=["gold", "nofix", "tamper"],
                     help="what the scripted model does; nofix and tamper must score success 0 and reward 0.3")
     ap.add_argument("--extra", nargs="*", default=[])
+    ap.add_argument("--image", default="", help="sandbox image (e.g. the pre-baked lineagerl-sandbox image)")
     a = ap.parse_args()
 
     from lineagerl.env.taskset import LineageTaskset, LineageTasksetConfig, _generated
@@ -59,7 +60,7 @@ def main() -> int:
                "--env.taskset.seed", str(a.seed), "--env.taskset.tools", a.tools,
                "--env.taskset.n-models", "[15, 20]",
                "--env.agent.harness.id", a.harness, "--env.agent.runtime.type", a.runtime,
-               "-o", str(out), *a.extra]
+               "-o", str(out), *(["--env.taskset.image", a.image] if a.image else []), *a.extra]
         print("$", " ".join(cmd), flush=True)
         t0 = time.time()
         res = subprocess.run(cmd, env=dict(os.environ, SCRIPTED_KEY="scripted"), cwd=ROOT)
@@ -81,7 +82,8 @@ def main() -> int:
                               "submission": info.get("submission"),
                               "edits": list((info.get("lrl_workspace") or {}).get("model_edits", {})),
                               "violations": (info.get("lrl_workspace") or {}).get("violations"),
-                              "setup_seconds": info.get("setup_seconds"), "errors": tr.get("errors"),
+                              "setup_seconds": info.get("setup_seconds"), "toolchain": info.get("toolchain"),
+                              "evidence": info.get("evidence"), "errors": tr.get("errors"),
                               "stop_condition": tr.get("stop_condition"), "turns": info.get("turns_used"),
                               "graded_source": info.get("graded_source"), "timing": tr.get("timing")},
                              indent=1, default=str))
