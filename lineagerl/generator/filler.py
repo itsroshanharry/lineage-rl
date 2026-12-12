@@ -131,7 +131,7 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
                 thr = rng.choice(cfg.money_thresholds)
                 hi, lo = rng.choice(cfg.band_labels)
                 case = f"case when {m.name} >= {thr} then '{hi}' else '{lo}' end"
-                band = _uniq_col(cols, f"{m.name}_band")
+                band = _uniq_col(cols, f"{m.name}_band", [f"{m.name}_{w}" for w in ("tier", "bucket", "class", "size")])
                 exprs = _passthrough(cols) + [E(band, case, "str", "cat:band", [m.name], [
                     site("reversed_case_branch", f"then '{hi}' else '{lo}' end", f"then '{lo}' else '{hi}' end",
                          f"{band} labels swapped")])]
@@ -139,7 +139,7 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
             elif pattern == "flag" and dates:
                 d = rng.choice(dates)
                 b = rng.choice(cfg.boundary_dates)
-                flag = _uniq_col(cols, "is_recent")
+                flag = _uniq_col(cols, "is_recent", ["in_window", "is_current_period", "after_cutoff", "is_late_period"])
                 exprs = _passthrough(cols) + [E(flag, f"{d.name} >= date '{b}'", "bool", "cat:flag", [d.name], [
                     site("off_by_one_filter", f"{d.name} >= date '{b}'", f"{d.name} > date '{b}'",
                          f"{flag} excludes the boundary day")])]
@@ -207,10 +207,11 @@ def grow(spec: ProjectSpec, cfg: FillerConfig, n_models: int, rng: random.Random
     return info
 
 
-def _uniq_col(cols: list[Col], base: str) -> str:
+def _uniq_col(cols: list[Col], base: str, alternatives: list[str] = ()) -> str:
     names = {c.name for c in cols}
-    if base not in names:
-        return base
+    for cand in [base, *alternatives]:
+        if cand not in names:
+            return cand
     i = 2
     while f"{base}_{i}" in names:
         i += 1
