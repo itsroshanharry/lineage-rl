@@ -54,9 +54,11 @@ def clean_values(task: dict, tmp: Path, tables: list[str]) -> dict[str, tuple[li
     ws = tmp / "clean_ws"
     L.gold(task, ws)
     proj = ws / "project"
-    env = dict(os.environ, DBT_PROFILES_DIR=str(proj), DO_NOT_TRACK="1")
+    env = dict(os.environ, DBT_PROFILES_DIR=str(proj), DO_NOT_TRACK="1", DBT_SEND_ANONYMOUS_USAGE_STATS="false")
     for cmd in ("seed", "run"):
-        subprocess.run([DBT, cmd, "--no-use-colors"], cwd=proj, env=env, capture_output=True, text=True, check=True)
+        r = subprocess.run([DBT, cmd, "--no-use-colors"], cwd=proj, env=env, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f"dbt {cmd} failed for the clean build: {r.stdout[-3000:]} {r.stderr[-2000:]}")
     db = next(proj.glob("*.duckdb"))
     con = duckdb.connect(str(db), read_only=True)
     out = {}
