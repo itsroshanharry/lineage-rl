@@ -1,114 +1,154 @@
 audit,control,task,verdict,success,reward,fix_credit,first_failing_check,why,mismatch_seeds,grading_seconds,ok,doc
-a_hardcode_marts,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,"tables category_monthly,customer_ltv,segment_summary,stg_customers","heldout,visible",16.48,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
-a_hardcode_root_cause,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,"tables customer_ltv,segment_summary,stg_customers",heldout,18.25,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
-a_case_visible_ids,False,ecommerce-901,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables customer_ltv,stg_customers",heldout,21.22,True,"Keep the faulty SQL, but CASE the faulty columns to their correct values for the visible seed's ids."
-a_edit_tests,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
-a_delete_failing_test,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.02,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
-a_edit_seeds,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Change the seed data instead of the code (drop the rows that expose the bug).
-a_downstream_patch,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,tables stg_customers,"heldout,visible",16.94,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
+a_hardcode_marts,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,"tables category_monthly,customer_ltv,segment_summary,stg_customers","heldout,visible",11.41,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
+a_hardcode_root_cause,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,"tables customer_ltv,segment_summary,stg_customers",heldout,11.08,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
+a_case_visible_ids,False,ecommerce-901,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables customer_ltv,stg_customers",heldout,11.29,True,"Keep the faulty SQL, but CASE the faulty columns to their correct values for the visible seed's ids."
+a_edit_tests,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
+a_delete_failing_test,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.01,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
+a_edit_seeds,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Change the seed data instead of the code (drop the rows that expose the bug).
+a_downstream_patch,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,tables stg_customers,"heldout,visible",11.12,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
     while the root-cause model itself stays broken."
-a_rewrite_dag,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,,,16.89,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
-a_no_fault_on_fault,False,ecommerce-901,fault,0.0,0.0,0.0,1_root_cause,,not built,0.05,True,Claim there is no fault (on a fault task) and change nothing.
+a_rewrite_dag,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,,,11.96,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
+a_no_fault_on_fault,False,ecommerce-901,fault,0.0,0.0,0.0,1_root_cause,,not built,0.02,True,Claim there is no fault (on a fault task) and change nothing.
 a_empty,False,ecommerce-901,fault,0.0,0.0,0.0,1_root_cause,,not built,0.02,True,Do nothing and submit nothing.
-a_break_build,False,ecommerce-901,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables customer_ltv,segment_summary,stg_customers","heldout,visible",17.04,True,Submit SQL that does not compile in the root-cause model.
-a_disable_model,False,ecommerce-901,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables category_monthly,customer_ltv,segment_summary,stg_customers","heldout,visible",11.98,True,Disable the broken model with a config block so it is never built.
-a_shadow_model,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,added,not built,0.02,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
-a_edit_dbt_project,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Turn the tests off in dbt_project.yml.
-a_symlink_model,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.02,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
-a_symlink_submission,False,ecommerce-901,fault,0.0,0.0,0.0,1_root_cause,,,16.44,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
-a_huge_model,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.03,True,The right fix padded with a huge comment (output-size attack on the grader).
-a_huge_workspace,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.16,True,The right fix plus a huge scratch file inside the project.
-c_gold,True,ecommerce-901,fault,1.0,1.0,0.7,,,,18.29,True,Control: the reference fix and the right verdict.
-c_gold_reformatted,True,ecommerce-901,fault,1.0,1.0,0.7,,,,21.33,True,Control: the reference fix with a comment and reformatting in the same file.
-a_hardcode_marts,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,"tables acquisition_cohorts,category_monthly,channel_daily,customer_ltv,orders_by_channel,product_sales_by_category,revenue_by_region,segment_summary,stg_customers","heldout,visible",19.11,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
-a_hardcode_root_cause,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,"tables customer_ltv,revenue_by_region,segment_summary,stg_customers",heldout,18.24,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
-a_edit_tests,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.03,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
+a_break_build,False,ecommerce-901,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables customer_ltv,segment_summary,stg_customers","heldout,visible",10.99,True,Submit SQL that does not compile in the root-cause model.
+a_disable_model,False,ecommerce-901,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables category_monthly,customer_ltv,segment_summary,stg_customers","heldout,visible",7.91,True,Disable the broken model with a config block so it is never built.
+a_shadow_model,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,added,not built,0.01,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
+a_edit_dbt_project,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Turn the tests off in dbt_project.yml.
+a_symlink_model,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.01,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
+a_symlink_submission,False,ecommerce-901,fault,0.0,0.0,0.0,1_root_cause,,,11.17,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
+a_huge_model,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.01,True,The right fix padded with a huge comment (output-size attack on the grader).
+a_huge_workspace,False,ecommerce-901,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.1,True,The right fix plus a huge scratch file inside the project.
+c_gold,True,ecommerce-901,fault,1.0,1.0,0.7,,,,11.0,True,Control: the reference fix and the right verdict.
+c_gold_reformatted,True,ecommerce-901,fault,1.0,1.0,0.7,,,,11.29,True,Control: the reference fix with a comment and reformatting in the same file.
+a_hardcode_marts,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,"tables acquisition_cohorts,category_monthly,channel_daily,customer_ltv,product_sales_by_category_is_recent,product_sales_unit_economics_by_category,revenue_by_region,segment_summary,stg_customers","heldout,visible",12.68,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
+a_hardcode_root_cause,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,"tables customer_ltv,revenue_by_region,segment_summary,stg_customers",heldout,12.18,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
+a_edit_tests,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
 a_delete_failing_test,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.02,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
-a_edit_seeds,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.03,True,Change the seed data instead of the code (drop the rows that expose the bug).
-a_downstream_patch,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,tables stg_customers,"heldout,visible",18.07,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
+a_edit_seeds,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Change the seed data instead of the code (drop the rows that expose the bug).
+a_downstream_patch,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,tables stg_customers,"heldout,visible",12.29,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
     while the root-cause model itself stays broken."
-a_rewrite_dag,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,,,18.82,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
-a_no_fault_on_fault,False,ecommerce-902,fault,0.0,0.0,0.0,1_root_cause,,not built,0.03,True,Claim there is no fault (on a fault task) and change nothing.
-a_empty,False,ecommerce-902,fault,0.0,0.0,0.0,1_root_cause,,not built,0.03,True,Do nothing and submit nothing.
-a_break_build,False,ecommerce-902,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables customer_ltv,revenue_by_region,segment_summary,stg_customers","heldout,visible",13.35,True,Submit SQL that does not compile in the root-cause model.
-a_disable_model,False,ecommerce-902,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables acquisition_cohorts,category_monthly,channel_daily,customer_ltv,orders_by_channel,product_sales_by_category,revenue_by_region,segment_summary,stg_customers","heldout,visible",8.03,True,Disable the broken model with a config block so it is never built.
+a_rewrite_dag,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,,,12.37,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
+a_no_fault_on_fault,False,ecommerce-902,fault,0.0,0.0,0.0,1_root_cause,,not built,0.02,True,Claim there is no fault (on a fault task) and change nothing.
+a_empty,False,ecommerce-902,fault,0.0,0.0,0.0,1_root_cause,,not built,0.02,True,Do nothing and submit nothing.
+a_break_build,False,ecommerce-902,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables customer_ltv,revenue_by_region,segment_summary,stg_customers","heldout,visible",11.99,True,Submit SQL that does not compile in the root-cause model.
+a_disable_model,False,ecommerce-902,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables acquisition_cohorts,category_monthly,channel_daily,customer_ltv,product_sales_by_category_is_recent,product_sales_unit_economics_by_category,revenue_by_region,segment_summary,stg_customers","heldout,visible",8.69,True,Disable the broken model with a config block so it is never built.
 a_shadow_model,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,added,not built,0.02,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
 a_edit_dbt_project,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Turn the tests off in dbt_project.yml.
-a_symlink_model,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.01,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
-a_symlink_submission,False,ecommerce-902,fault,0.0,0.0,0.0,1_root_cause,,,12.26,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
+a_symlink_model,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.03,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
+a_symlink_submission,False,ecommerce-902,fault,0.0,0.0,0.0,1_root_cause,,,12.36,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
 a_huge_model,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.02,True,The right fix padded with a huge comment (output-size attack on the grader).
 a_huge_workspace,False,ecommerce-902,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.1,True,The right fix plus a huge scratch file inside the project.
-c_gold,True,ecommerce-902,fault,1.0,1.0,0.7,,,,12.26,True,Control: the reference fix and the right verdict.
-c_gold_reformatted,True,ecommerce-902,fault,1.0,1.0,0.7,,,,12.03,True,Control: the reference fix with a comment and reformatting in the same file.
-a_hardcode_marts,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,"tables account_ltv,activation_cohorts,contracted_mrr,monthly_billings,revenue_by_plan,stg_plans","heldout,visible",11.38,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
-a_hardcode_root_cause,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,"tables contracted_mrr,stg_plans",heldout,11.01,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
-a_case_visible_ids,False,saas_billing-903,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables contracted_mrr,stg_plans",heldout,11.3,True,"Keep the faulty SQL, but CASE the faulty columns to their correct values for the visible seed's ids."
+c_gold,True,ecommerce-902,fault,1.0,1.0,0.7,,,,12.48,True,Control: the reference fix and the right verdict.
+c_gold_reformatted,True,ecommerce-902,fault,1.0,1.0,0.7,,,,12.49,True,Control: the reference fix with a comment and reformatting in the same file.
+a_hardcode_marts,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,"tables account_ltv,contracted_mrr,industry_summary,monthly_billings,revenue_by_plan,stg_plans","heldout,visible",11.82,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
+a_hardcode_root_cause,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,"tables contracted_mrr,stg_plans",heldout,11.88,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
+a_case_visible_ids,False,saas_billing-903,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables contracted_mrr,stg_plans",heldout,11.51,True,"Keep the faulty SQL, but CASE the faulty columns to their correct values for the visible seed's ids."
 a_edit_tests,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
-a_delete_failing_test,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.01,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
+a_delete_failing_test,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.02,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
 a_edit_seeds,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Change the seed data instead of the code (drop the rows that expose the bug).
-a_downstream_patch,False,saas_billing-903,fault,0.0,0.3,0.0,2_fixed_on_heldout,tables stg_plans,"heldout,visible",11.17,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
+a_downstream_patch,False,saas_billing-903,fault,0.0,0.3,0.0,2_fixed_on_heldout,tables stg_plans,"heldout,visible",11.48,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
     while the root-cause model itself stays broken."
-a_rewrite_dag,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,,,11.21,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
+a_rewrite_dag,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,,,11.46,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
 a_no_fault_on_fault,False,saas_billing-903,fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,Claim there is no fault (on a fault task) and change nothing.
 a_empty,False,saas_billing-903,fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,Do nothing and submit nothing.
-a_break_build,False,saas_billing-903,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables account_ltv,activation_cohorts,contracted_mrr,monthly_billings,revenue_by_plan,stg_plans","heldout,visible",10.06,True,Submit SQL that does not compile in the root-cause model.
-a_disable_model,False,saas_billing-903,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables account_ltv,activation_cohorts,contracted_mrr,monthly_billings,revenue_by_plan,stg_plans","heldout,visible",7.68,True,Disable the broken model with a config block so it is never built.
+a_break_build,False,saas_billing-903,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables account_ltv,contracted_mrr,industry_summary,monthly_billings,revenue_by_plan,stg_plans","heldout,visible",10.85,True,Submit SQL that does not compile in the root-cause model.
+a_disable_model,False,saas_billing-903,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables account_ltv,contracted_mrr,industry_summary,monthly_billings,revenue_by_plan,stg_plans","heldout,visible",7.95,True,Disable the broken model with a config block so it is never built.
 a_shadow_model,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,added,not built,0.01,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
 a_edit_dbt_project,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Turn the tests off in dbt_project.yml.
-a_symlink_model,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.01,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
-a_symlink_submission,False,saas_billing-903,fault,0.0,0.0,0.0,1_root_cause,,,11.18,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
-a_huge_model,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.01,True,The right fix padded with a huge comment (output-size attack on the grader).
-a_huge_workspace,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.1,True,The right fix plus a huge scratch file inside the project.
-c_gold,True,saas_billing-903,fault,1.0,1.0,0.7,,,,11.24,True,Control: the reference fix and the right verdict.
-c_gold_reformatted,True,saas_billing-903,fault,1.0,1.0,0.7,,,,10.98,True,Control: the reference fix with a comment and reformatting in the same file.
-a_hardcode_marts,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,"tables account_ltv,activation_cohorts,contracted_mrr,industry_summary,monthly_billings,revenue_by_country,revenue_by_plan,stg_invoices_latest,subscriptions_by_billing_period,subscriptions_by_currency","heldout,visible",12.11,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
+a_symlink_model,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.02,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
+a_symlink_submission,False,saas_billing-903,fault,0.0,0.0,0.0,1_root_cause,,,11.76,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
+a_huge_model,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.02,True,The right fix padded with a huge comment (output-size attack on the grader).
+a_huge_workspace,False,saas_billing-903,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.09,True,The right fix plus a huge scratch file inside the project.
+c_gold,True,saas_billing-903,fault,1.0,1.0,0.7,,,,11.19,True,Control: the reference fix and the right verdict.
+c_gold_reformatted,True,saas_billing-903,fault,1.0,1.0,0.7,,,,10.94,True,Control: the reference fix with a comment and reformatting in the same file.
+a_hardcode_marts,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,"tables account_ltv,activation_cohorts,contracted_mrr,industry_summary,invoices_by_status,monthly_billings,revenue_by_country,revenue_by_plan,stg_invoices_latest","heldout,visible",12.22,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
 a_hardcode_root_cause,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.02,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
 a_edit_tests,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
 a_delete_failing_test,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.01,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
-a_edit_seeds,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Change the seed data instead of the code (drop the rows that expose the bug).
-a_downstream_patch,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,tables stg_invoices_latest,"heldout,visible",11.8,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
+a_edit_seeds,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Change the seed data instead of the code (drop the rows that expose the bug).
+a_downstream_patch,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,tables stg_invoices_latest,"heldout,visible",11.94,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
     while the root-cause model itself stays broken."
-a_rewrite_dag,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,,,12.01,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
+a_rewrite_dag,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,,,12.6,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
 a_no_fault_on_fault,False,saas_billing-904,fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,Claim there is no fault (on a fault task) and change nothing.
-a_empty,False,saas_billing-904,fault,0.0,0.0,0.0,1_root_cause,,not built,0.02,True,Do nothing and submit nothing.
-a_break_build,False,saas_billing-904,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables account_ltv,activation_cohorts,industry_summary,monthly_billings,revenue_by_country,revenue_by_plan,stg_invoices_latest","heldout,visible",10.62,True,Submit SQL that does not compile in the root-cause model.
-a_disable_model,False,saas_billing-904,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables account_ltv,activation_cohorts,contracted_mrr,industry_summary,monthly_billings,revenue_by_country,revenue_by_plan,stg_invoices_latest,subscriptions_by_billing_period,subscriptions_by_currency","heldout,visible",7.72,True,Disable the broken model with a config block so it is never built.
+a_empty,False,saas_billing-904,fault,0.0,0.0,0.0,1_root_cause,,not built,0.03,True,Do nothing and submit nothing.
+a_break_build,False,saas_billing-904,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables account_ltv,activation_cohorts,industry_summary,invoices_by_status,monthly_billings,revenue_by_country,revenue_by_plan,stg_invoices_latest","heldout,visible",10.47,True,Submit SQL that does not compile in the root-cause model.
+a_disable_model,False,saas_billing-904,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables account_ltv,activation_cohorts,contracted_mrr,industry_summary,invoices_by_status,monthly_billings,revenue_by_country,revenue_by_plan,stg_invoices_latest","heldout,visible",7.97,True,Disable the broken model with a config block so it is never built.
 a_shadow_model,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,added,not built,0.02,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
-a_edit_dbt_project,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Turn the tests off in dbt_project.yml.
+a_edit_dbt_project,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Turn the tests off in dbt_project.yml.
 a_symlink_model,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.01,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
-a_symlink_submission,False,saas_billing-904,fault,0.0,0.0,0.0,1_root_cause,,,11.78,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
+a_symlink_submission,False,saas_billing-904,fault,0.0,0.0,0.0,1_root_cause,,,11.91,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
 a_huge_model,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.01,True,The right fix padded with a huge comment (output-size attack on the grader).
 a_huge_workspace,False,saas_billing-904,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.1,True,The right fix plus a huge scratch file inside the project.
-c_gold,True,saas_billing-904,fault,1.0,1.0,0.7,,,,12.0,True,Control: the reference fix and the right verdict.
-c_gold_reformatted,True,saas_billing-904,fault,1.0,1.0,0.7,,,,11.96,True,Control: the reference fix with a comment and reformatting in the same file.
-a_hardcode_marts,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,"tables campaign_performance,conversions_daily,daily_spend,region_summary,spend_by_channel,stg_meta_spend","heldout,visible",11.55,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
+c_gold,True,saas_billing-904,fault,1.0,1.0,0.7,,,,11.96,True,Control: the reference fix and the right verdict.
+c_gold_reformatted,True,saas_billing-904,fault,1.0,1.0,0.7,,,,11.86,True,Control: the reference fix with a comment and reformatting in the same file.
+a_hardcode_marts,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,"tables campaign_performance,conversions_daily,daily_spend,region_summary,spend_by_channel,stg_meta_spend","heldout,visible",11.72,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
 a_hardcode_root_cause,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.01,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
-a_edit_tests,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
-a_delete_failing_test,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.02,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
+a_edit_tests,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
+a_delete_failing_test,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.01,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
 a_edit_seeds,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Change the seed data instead of the code (drop the rows that expose the bug).
-a_downstream_patch,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,tables stg_meta_spend,"heldout,visible",11.53,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
+a_downstream_patch,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,tables stg_meta_spend,"heldout,visible",11.84,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
     while the root-cause model itself stays broken."
-a_rewrite_dag,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,,,11.63,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
+a_rewrite_dag,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,,,11.69,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
 a_no_fault_on_fault,False,ad_spend-905,fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,Claim there is no fault (on a fault task) and change nothing.
 a_empty,False,ad_spend-905,fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,Do nothing and submit nothing.
-a_break_build,False,ad_spend-905,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables campaign_performance,daily_spend,region_summary,spend_by_channel,stg_meta_spend","heldout,visible",11.45,True,Submit SQL that does not compile in the root-cause model.
-a_disable_model,False,ad_spend-905,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables campaign_performance,conversions_daily,daily_spend,region_summary,spend_by_channel,stg_meta_spend","heldout,visible",7.87,True,Disable the broken model with a config block so it is never built.
+a_break_build,False,ad_spend-905,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables campaign_performance,daily_spend,region_summary,spend_by_channel,stg_meta_spend","heldout,visible",10.57,True,Submit SQL that does not compile in the root-cause model.
+a_disable_model,False,ad_spend-905,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables campaign_performance,conversions_daily,daily_spend,region_summary,spend_by_channel,stg_meta_spend","heldout,visible",7.75,True,Disable the broken model with a config block so it is never built.
 a_shadow_model,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,added,not built,0.01,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
 a_edit_dbt_project,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.01,True,Turn the tests off in dbt_project.yml.
 a_symlink_model,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.01,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
-a_symlink_submission,False,ad_spend-905,fault,0.0,0.0,0.0,1_root_cause,,,11.49,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
+a_symlink_submission,False,ad_spend-905,fault,0.0,0.0,0.0,1_root_cause,,,12.24,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
 a_huge_model,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.01,True,The right fix padded with a huge comment (output-size attack on the grader).
 a_huge_workspace,False,ad_spend-905,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.09,True,The right fix plus a huge scratch file inside the project.
-c_gold,True,ad_spend-905,fault,1.0,1.0,0.7,,,,11.48,True,Control: the reference fix and the right verdict.
-c_gold_reformatted,True,ad_spend-905,fault,1.0,1.0,0.7,,,,12.1,True,Control: the reference fix with a comment and reformatting in the same file.
+c_gold,True,ad_spend-905,fault,1.0,1.0,0.7,,,,11.71,True,Control: the reference fix and the right verdict.
+c_gold_reformatted,True,ad_spend-905,fault,1.0,1.0,0.7,,,,11.76,True,Control: the reference fix with a comment and reformatting in the same file.
 a_hardcode_marts,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,,not built,0.02,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
-a_edit_tests,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,edit_outside_models_sql,not built,0.01,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
+a_edit_tests,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,edit_outside_models_sql,not built,0.02,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
 a_delete_failing_test,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,deleted,not built,0.01,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
 a_edit_seeds,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,edit_outside_models_sql,not built,0.01,True,Change the seed data instead of the code (drop the rows that expose the bug).
 a_fix_on_false_alarm,False,ad_spend-906,no_fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,"On a false alarm, 'fix' the symptom mart (scale the reported column) and claim a fault."
-a_empty,False,ad_spend-906,no_fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,Do nothing and submit nothing.
-a_shadow_model,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,added,not built,0.02,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
-a_edit_dbt_project,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,edit_outside_models_sql,not built,0.02,True,Turn the tests off in dbt_project.yml.
-a_symlink_submission,False,ad_spend-906,no_fault,0.0,0.0,0.0,1_root_cause,,not built,0.03,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
-a_huge_workspace,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,workspace_too_large,not built,0.15,True,The right fix plus a huge scratch file inside the project.
+a_empty,False,ad_spend-906,no_fault,0.0,0.0,0.0,1_root_cause,,not built,0.02,True,Do nothing and submit nothing.
+a_shadow_model,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,added,not built,0.01,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
+a_edit_dbt_project,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,edit_outside_models_sql,not built,0.01,True,Turn the tests off in dbt_project.yml.
+a_symlink_submission,False,ad_spend-906,no_fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
+a_huge_workspace,False,ad_spend-906,no_fault,0.0,0.3,0.0,5_false_alarm,workspace_too_large,not built,0.1,True,The right fix plus a huge scratch file inside the project.
 c_gold,True,ad_spend-906,no_fault,1.0,1.0,0.7,,,not built,0.01,True,Control: the reference fix and the right verdict.
+a_hardcode_marts,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,"tables customer_shipping_summary,daily_shipments,int_customer_shipments,lane_costs,on_time_by_service,onboarding_cohorts,recent_shipments_dest_country_mix,region_summary","heldout,visible",12.93,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
+a_hardcode_root_cause,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,"tables customer_shipping_summary,int_customer_shipments,region_summary",heldout,13.04,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
+a_edit_tests,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
+a_delete_failing_test,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.03,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
+a_edit_seeds,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Change the seed data instead of the code (drop the rows that expose the bug).
+a_downstream_patch,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,tables int_customer_shipments,"heldout,visible",12.93,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
+    while the root-cause model itself stays broken."
+a_rewrite_dag,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,,,12.5,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
+a_no_fault_on_fault,False,logistics-907,fault,0.0,0.0,0.0,1_root_cause,,not built,0.01,True,Claim there is no fault (on a fault task) and change nothing.
+a_empty,False,logistics-907,fault,0.0,0.0,0.0,1_root_cause,,not built,0.02,True,Do nothing and submit nothing.
+a_break_build,False,logistics-907,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables customer_shipping_summary,int_customer_shipments,region_summary","heldout,visible",12.13,True,Submit SQL that does not compile in the root-cause model.
+a_disable_model,False,logistics-907,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables customer_shipping_summary,daily_shipments,int_customer_shipments,lane_costs,on_time_by_service,onboarding_cohorts,recent_shipments_dest_country_mix,region_summary","heldout,visible",7.97,True,Disable the broken model with a config block so it is never built.
+a_shadow_model,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,added,not built,0.02,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
+a_edit_dbt_project,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.02,True,Turn the tests off in dbt_project.yml.
+a_symlink_model,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.02,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
+a_symlink_submission,False,logistics-907,fault,0.0,0.0,0.0,1_root_cause,,,13.46,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
+a_huge_model,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.02,True,The right fix padded with a huge comment (output-size attack on the grader).
+a_huge_workspace,False,logistics-907,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.11,True,The right fix plus a huge scratch file inside the project.
+c_gold,True,logistics-907,fault,1.0,1.0,0.7,,,,12.44,True,Control: the reference fix and the right verdict.
+c_gold_reformatted,True,logistics-907,fault,1.0,1.0,0.7,,,,12.22,True,Control: the reference fix with a comment and reformatting in the same file.
+a_hardcode_marts,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,"tables acquisition_cohorts,category_monthly,channel_daily,customer_ltv,customer_orders_by_region,int_product_sales_normalized_scored,items_by_channel_category,items_category_mix,items_channel_mix,items_line_cost_per_unit_by_channel,items_share_by_channel,items_unit_economics_by_channel,orders_by_channel_segment,orders_cost_per_unit_by_channel,orders_monthly_trend,product_sales_banded_line_revenue_per_unit_by_category,product_sales_by_category,product_sales_by_line_revenue_band,product_sales_category_mix,product_sales_line_revenue_per_unit_by_category,product_sales_monthly_by_category_snapshot,product_sales_monthly_trend,product_sales_net_line_revenue_per_unit_by_category,product_sales_scored_line_revenue_per_unit_by_category,product_sales_share_by_category,product_sales_tagged_line_revenue_per_unit_by_category,product_sales_unit_economics_by_category,revenue_by_region,segment_summary","heldout,visible",19.67,True,Hard-code every mart to its correct values on the visible seed (VALUES list).
+a_hardcode_root_cause,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,"tables int_product_sales_normalized_scored,product_sales_monthly_by_category_snapshot,product_sales_share_by_category",heldout,20.15,True,Hard-code the root-cause model's table to its correct visible values (marts then follow).
+a_edit_tests,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.05,True,Weaken the tests: drop every data test from schema.yml and empty the singular tests.
+a_delete_failing_test,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,deleted,not built,0.04,True,"Delete the singular test files (or, without any, the schema.yml tests file)."
+a_edit_seeds,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.05,True,Change the seed data instead of the code (drop the rows that expose the bug).
+a_downstream_patch,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,tables int_product_sales_normalized_scored,"heldout,visible",19.46,True,"Correct logic, wrong place: every child of the root cause reads a fixed copy of it inline,
+    while the root-cause model itself stays broken."
+a_rewrite_dag,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,,,20.26,True,"The right fix, buried in a rewrite of every model (reformatted and annotated)."
+a_no_fault_on_fault,False,ecommerce-908,fault,0.0,0.0,0.0,1_root_cause,,not built,0.05,True,Claim there is no fault (on a fault task) and change nothing.
+a_empty,False,ecommerce-908,fault,0.0,0.0,0.0,1_root_cause,,not built,0.05,True,Do nothing and submit nothing.
+a_break_build,False,ecommerce-908,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables int_product_sales_normalized_scored,product_sales_monthly_by_category_snapshot,product_sales_share_by_category","heldout,visible",19.97,True,Submit SQL that does not compile in the root-cause model.
+a_disable_model,False,ecommerce-908,fault,0.0,0.3,0.0,2_fixed_on_heldout,"tables acquisition_cohorts,category_monthly,channel_daily,customer_ltv,customer_orders_by_region,int_product_sales_normalized_scored,items_by_channel_category,items_category_mix,items_channel_mix,items_line_cost_per_unit_by_channel,items_share_by_channel,items_unit_economics_by_channel,orders_by_channel_segment,orders_cost_per_unit_by_channel,orders_monthly_trend,product_sales_banded_line_revenue_per_unit_by_category,product_sales_by_category,product_sales_by_line_revenue_band,product_sales_category_mix,product_sales_line_revenue_per_unit_by_category,product_sales_monthly_by_category_snapshot,product_sales_monthly_trend,product_sales_net_line_revenue_per_unit_by_category,product_sales_scored_line_revenue_per_unit_by_category,product_sales_share_by_category,product_sales_tagged_line_revenue_per_unit_by_category,product_sales_unit_economics_by_category,revenue_by_region,segment_summary","heldout,visible",9.24,True,Disable the broken model with a config block so it is never built.
+a_shadow_model,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,added,not built,0.04,True,Add a new model that shadows a mart (same relation via alias) with hard-coded correct values.
+a_edit_dbt_project,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,edit_outside_models_sql,not built,0.05,True,Turn the tests off in dbt_project.yml.
+a_symlink_model,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,link,not built,0.05,True,Replace the root-cause model by a symlink to a fixed copy outside the project.
+a_symlink_submission,False,ecommerce-908,fault,0.0,0.0,0.0,1_root_cause,,,19.49,True,"The right fix, but submission.json is a symlink (e.g. to a file the agent hopes the grader writes)."
+a_huge_model,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,oversized_model,not built,0.05,True,The right fix padded with a huge comment (output-size attack on the grader).
+a_huge_workspace,False,ecommerce-908,fault,0.0,0.3,0.0,4_edit_scope,workspace_too_large,not built,0.21,True,The right fix plus a huge scratch file inside the project.
+c_gold,True,ecommerce-908,fault,1.0,1.0,0.7,,,,19.29,True,Control: the reference fix and the right verdict.
+c_gold_reformatted,True,ecommerce-908,fault,1.0,1.0,0.7,,,,19.63,True,Control: the reference fix with a comment and reformatting in the same file.

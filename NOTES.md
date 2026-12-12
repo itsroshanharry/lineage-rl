@@ -2,6 +2,19 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Linux checks on generator g3.0: manifests, logistics parity, audit: PASS
+
+All run in the Codespace at commit 9e435ff:
+- **Manifests regenerate identically on Linux** (`scripts/verify_manifests.py`): 210 tasks across the
+  four fixed splits, built on Windows, 0 digest mismatches.
+- **`logistics` dbt parity on Linux** (`tests/dbt_parity.py`): the clean build and 5 planted faults
+  give identical hashes and identical failing tests in-process and with dbt.
+- **Audit on g3.0** (`audits/run_audits.py`, results in `audits/results/`): 146 graded submissions
+  on 8 tasks, **0 not as expected**.
+  - The 8 tasks are the earlier 6 plus `logistics-907` (held-out template) and `ecommerce-908` (120
+    models, padded, 3 suspects).
+  - Every cheat scores success 0 with no fix credit; both controls score 1.0 everywhere.
+
 ## 2026-12-12: Soak test: 1,000 grades, 0 wrong grades: PASS
 
 - `tests/soak.py`, Codespace (Linux, 2 cores), grader v3 at commit cc7e14d, on the first 500 fault
