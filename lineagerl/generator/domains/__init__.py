@@ -1,3 +1,3 @@
-from lineagerl.generator.domains import ecommerce
+from lineagerl.generator.domains import ecommerce, saas_billing
 
-TEMPLATES = {ecommerce.DOMAIN: ecommerce}
+TEMPLATES = {m.DOMAIN: m for m in (ecommerce, saas_billing)}

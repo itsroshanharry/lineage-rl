@@ -2,6 +2,26 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Template 2, `saas_billing`
+
+- **The template.** Accounts (SCD), plans priced in cents, subscriptions with a legacy plan column,
+  an invoice feed that re-sends corrected rows, and a billing-v2 migration after which amounts
+  arrive only in cents. 22 core models, 7 marts, 15 fault sites covering all 12 fault types.
+- **Self-check** (`tests/check_template.py saas_billing`) passed on the first run:
+  - the clean project passes its tests on 3 seeds;
+  - every site builds, changes its own table, and changes a mart or fails a test.
+- **Changed before the first run.** The wrong join key was `i.invoice_id = s.subscription_id`. The
+  id ranges never overlap, so every row would drop out, which is too loud. It is now
+  `i.subscription_id = s.account_id`, and subscription ids start at 1 so the ranges overlap.
+- **Grid of 80 tasks over both templates:** 80/80 generated, 0 errors.
+  - saas_billing achieved depths 1–8.
+  - The requested symptom style was honoured on only 19/36 saas_billing fault tasks. Usually a
+    `test_fail` was requested for a fault that fails no test. This is recorded per task.
+- **Cosmetic, to fix:**
+  - filler names can get `_2` suffixes;
+  - a count column such as `n_account_revenue` reads as "total n account revenue" in vague
+    reports.
+
 ## 2026-12-12: Settings: size, depth, fan-out, suspects, distractors (generator g2.1)
 
 **Added**
