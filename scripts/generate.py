@@ -18,11 +18,16 @@ ap.add_argument("--out", default="data/phase1")
 ap.add_argument("--seed0", type=int, default=0)
 ap.add_argument("--templates", default=",".join(TEMPLATES))
 ap.add_argument("--write-tasks", action="store_true", help="also write full task JSON files")
+ap.add_argument("--resume", action="store_true", help="append to an interrupted run (same grid sequence)")
 a = ap.parse_args()
 out = Path(a.out); (out / "tasks").mkdir(parents=True, exist_ok=True)
 templates = a.templates.split(",")
 grid = random.Random(f"grid:{a.seed0}")
-idx_f, err_f = open(out / "index.jsonl", "w"), open(out / "errors.jsonl", "w")
+done = 0
+if a.resume:
+    done = sum(1 for _ in open(out / "index.jsonl")) + sum(1 for _ in open(out / "errors.jsonl"))
+mode = "a" if a.resume else "w"
+idx_f, err_f = open(out / "index.jsonl", mode), open(out / "errors.jsonl", mode)
 stats = collections.Counter(); t_start = time.time(); times = []
 for i in range(a.n):
     seed = a.seed0 + i
@@ -32,6 +37,8 @@ for i in range(a.n):
                  fault_type=None if fa else FAULT_TYPES[i % len(FAULT_TYPES)],
                  fault_depth=grid.randint(1, 6), fanout=grid.randint(0, 3), n_distractors=grid.randint(0, 10),
                  n_suspects=grid.randint(0, 5), symptom_style=grid.choice(SYMPTOM_STYLES), false_alarm=fa)
+    if i < done:  # already generated in the interrupted run; the grid draws above keep the sequence
+        continue
     t0 = time.time()
     try:
         t = generate_task(seed, s)
@@ -50,6 +57,8 @@ for i in range(a.n):
     stats["ok"] += 1
     if (i + 1) % 50 == 0:
         print(f"{i+1}/{a.n} ok={stats['ok']} err={stats['error']} {time.time()-t_start:.0f}s", flush=True)
-summary = dict(n=a.n, ok=stats["ok"], errors=stats["error"], seconds=round(time.time() - t_start),
+stats["ok"] += done if a.resume else 0
+summary = dict(n=a.n, ok=sum(1 for _ in open(out / "index.jsonl")), errors=sum(1 for _ in open(out / "errors.jsonl")),
+               resumed_at=done if a.resume else None, seconds=round(time.time() - t_start),
                mean_task_seconds=round(sum(times) / max(1, len(times)), 2), max_task_seconds=round(max(times or [0]), 2))
 (out / "summary.json").write_text(json.dumps(summary, indent=1)); print(json.dumps(summary))

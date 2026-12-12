@@ -2,6 +2,29 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Phase 1 exit run, 1,000 tasks (generator g2.2): PASS
+
+- **Run.** `scripts/generate.py --n 1000 --seed0 100000 --out data/phase1_exit`, at the commit in
+  `data/phase1_exit.commit`. The first session stopped at 734/1000 (0 errors) when the session
+  ended. `--resume` was added: it replays the grid's random draws for the tasks already done and
+  appends the rest, so the task sequence is the same as an uninterrupted run. The generator code
+  did not change between the two parts.
+- **Exit criteria** (`analysis/phase1_exit.py data/phase1_exit`):
+  1. 1,000/1,000 generated, 0 errors (14 needed a structure retry).
+  2. All 903 fault tasks change a mart or fail a test. A fault that fails to compile is never
+     planted (`_plant` skips it).
+  3. All 97 false-alarm tasks change a mart with no code fault and no patch.
+  4. Every project passed its tests on 3 data seeds (visible, held-out, third).
+- **Spread.** Templates 334/333/333; each of the 12 fault types 73–80 tasks. Achieved depth 0–9
+  (1–6 hold 94%); the depth target was hit exactly on 416/903 and within 1 on 630/903. Symptom
+  style used: wrong_value 58%, vague_report 28%, test_fail 14%; the requested style was honoured
+  on 671/903. Sizes 15–300 models (n_models within ±2 of target on 984/1000).
+- **Distractors.** 823 fault tasks have a git log; the culprit commit is in 409 of them (50%).
+  2,764 code distractors kept. Mean 2.1 suspects per fault task.
+- **Time.** Mean 2.2 s per task, p95 4.9 s, max 16.4 s (Windows).
+- **Not done in Phase 1, by plan:** the held-out `logistics` template (needed for the Phase 4
+  test split).
+
 ## 2026-12-12: sqlglot lineage cross-check
 
 - **What it does.** `tests/sqlglot_crosscheck.py` compares, for every column of every model, the
