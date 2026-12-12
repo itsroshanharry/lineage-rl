@@ -371,4 +371,4 @@ def filler_config(spec):
     ]
     return FillerConfig(anchors=[a for a in anchors if a.model in spec.models],
                         boundary_dates=CUTOFFS + [YEAR_START.isoformat()],
-                        money_thresholds=[25, 50, 100, 250, 500])
+                        money_thresholds=[25, 50, 100, 250, 500], entity="customer_id")

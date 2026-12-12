@@ -22,7 +22,7 @@ from lineagerl.generator.filler import grow, prune
 from lineagerl.generator.ir import refs_in
 from lineagerl.generator.project import files_digest, render_files
 
-GENERATOR_VERSION = "g2.3"
+GENERATOR_VERSION = "g3.0"
 FAULT_TYPES = [
     "wrong_join_key", "off_by_one_filter", "dropped_coalesce", "truncating_cast", "wrong_fallback_after_rename",
     "fanout_double_count", "timezone_date_boundary", "dedup_wrong_key", "unit_currency_mixup",
@@ -31,6 +31,7 @@ FAULT_TYPES = [
 SYMPTOM_STYLES = ["test_fail", "wrong_value", "vague_report"]
 MAX_ATTEMPTS = 6
 MAX_SITE_TRIES = 40
+DEPTH_SLACK = 2  # depth error accepted in exchange for placing the fault in the drawn region (core or filler)
 
 
 @dataclass
@@ -157,6 +158,7 @@ def _vague(ca, ra, cb, rb, model, rng) -> str | None:
 
 def _make_spec(tpl, s: Settings, rng: random.Random):
     spec = tpl.build_core(rng)
+    spec.core = set(spec.models)
     target = s.n_models or len(spec.models)
     info = {"core_models": len(spec.models)}
     if target < len(spec.models):
@@ -263,9 +265,18 @@ def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
         raise NoValidFault(f"no site for {s.fault_type}")
     dists = {n: _dist_from(spec, n) for n in {n for n, _ in sites}}
     rng.shuffle(sites)
-    if s.fault_depth:  # sites that can reach some mart at exactly the target distance first
-        sites.sort(key=lambda x: min((abs(d - s.fault_depth) for t, d in dists[x[0]].items() if t in marts),
-                                     default=99))
+    # Where the fault lives: the padded part of a project with probability equal to its share of the
+    # models, so "the bug is in the hand-written core" is not a shortcut in large projects.
+    filler = {n for n in spec.models if n not in spec.core}
+    prefer_filler = rng.random() < len(filler) / len(spec.models)
+    region_miss = {n: int((n in filler) != prefer_filler) for n, _ in sites}
+
+    def depth_miss(x):
+        return min((abs(d - s.fault_depth) for t, d in dists[x[0]].items() if t in marts), default=99) \
+            if s.fault_depth else 0
+
+    # region first among sites within one layer of the target depth, then depth
+    sites.sort(key=lambda x: (0 if depth_miss(x) <= DEPTH_SLACK else depth_miss(x), region_miss[x[0]], depth_miss(x)))
     best = None
     for name, st in sites[:MAX_SITE_TRIES]:
         m = spec.models[name]
@@ -321,16 +332,18 @@ def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
             continue
         cc = ex.column_value_hashes(con_vis, name)
         fc = ex.column_value_hashes(con_vis, rel_v[name])
-        cand = dict(verdict="fault", root_cause_model=name, faulty_columns=sorted(c for c in cc if cc[c] != fc.get(c)),
+        cand = dict(verdict="fault", root_cause_model=name, root_cause_region="filler" if name in filler else "core",
+                    faulty_columns=sorted(c for c in cc if cc[c] != fc.get(c)),
                     fault_type=st.fault_type, fault_note=st.note,
                     patch=dict(path=m.path, faulty=st.new, fixed=st.old,
                                **dict(zip(("faulty_context", "fixed_context"), patch_context(m.sql, st.old, st.new)))),
                     minimal_patch_lines=_diff_size(bad_sql, m.sql), changed_marts=changed, failing_tests=failing,
                     depth=depth, symptom_model=where, symptom_style_used=style,
                     suspects=_suspects(spec, name, where))
-        # score: requested style honoured, then distance from the requested depth
-        score = (style != s.symptom_style, abs(depth - s.fault_depth) if s.fault_depth else 0)
-        if score == (False, 0):
+        # score: requested style honoured, depth within one layer, the drawn region, then exact depth
+        dd = abs(depth - s.fault_depth) if s.fault_depth else 0
+        score = (style != s.symptom_style, 0 if dd <= DEPTH_SLACK else dd, region_miss[name], dd)
+        if score == (False, 0, 0, 0):
             return cand, symptom, bad_sql
         if best is None or score < best[0]:
             best = (score, (cand, symptom, bad_sql))

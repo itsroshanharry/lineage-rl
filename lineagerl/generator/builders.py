@@ -32,6 +32,7 @@ class ProjectSpec:
     models: dict[str, Model] = field(default_factory=dict)  # insertion order is topological
     schema_tests: list[SchemaTest] = field(default_factory=list)
     singular_tests: list[SingularTest] = field(default_factory=list)
+    core: set[str] = field(default_factory=set)  # the template's hand-written models (the rest is filler)
 
     # ------------------------------------------------------------------ helpers
     def _source(self, name: str) -> tuple[str, dict[str, Col]]:
@@ -139,7 +140,8 @@ class ProjectSpec:
         lines.append(f"from {ref(source)}")
         if where:
             lines.append(f"where {where}")
-        lines.append(f"group by {', '.join(group_by)}")
+        if group_by:  # no group-by: one summary row
+            lines.append(f"group by {', '.join(group_by)}")
         sql = "\n".join(lines) + "\n"
         all_sites = [s for e in aggs for s in e.sites] + (sites or [])
         return self._add(Model(name, layer, sql, cols, [source], all_sites, description, grain=list(group_by)))

@@ -308,4 +308,5 @@ def filler_config(spec):
                [Dim("account_id", "stg_accounts", "account_id", ["country"])]),
     ]
     return FillerConfig(anchors=[a for a in anchors if a.model in spec.models],
-                        boundary_dates=CUTOFFS + [YEAR_START.isoformat()], money_thresholds=[50, 100, 500, 1000, 5000])
+                        boundary_dates=CUTOFFS + [YEAR_START.isoformat()], money_thresholds=[50, 100, 500, 1000, 5000], entity="account_id",
+                        recipe_weights={"trend": 2.5, "cohort": 3, "funnel": 2.5, "mix": 1.5, "unit_economics": 0.5, "chain": 1})
