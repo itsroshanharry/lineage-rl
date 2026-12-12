@@ -1,14 +1,15 @@
 """Parity check: the in-process executor and real dbt must give identical table hashes and
-identical failing tests. Usage: python tests/dbt_parity.py WORKDIR [structure_seed data_seed]
+identical failing tests. Usage: python tests/dbt_parity.py WORKDIR [structure_seed data_seed [template]]
 Runs a clean build and one faulty build (first site of each listed fault type)."""
 import json, os, random, shutil, subprocess, sys
 from pathlib import Path
 import duckdb
-from lineagerl.generator.domains import ecommerce as d
+from lineagerl.generator.domains import TEMPLATES
 from lineagerl.generator import executor as ex
 from lineagerl.generator.project import render_files
 
 work = Path(sys.argv[1]); sseed = int(sys.argv[2]) if len(sys.argv) > 2 else 1; dseed = int(sys.argv[3]) if len(sys.argv) > 3 else 11
+d = TEMPLATES[sys.argv[4] if len(sys.argv) > 4 else "ecommerce"]
 DBT = str(Path(sys.executable).parent / ("dbt.exe" if os.name == "nt" else "dbt"))
 spec = d.build_core(random.Random(sseed))
 data = d.make_data(random.Random(dseed))
@@ -31,13 +32,14 @@ def dbt_build(models):
             n = man[x["unique_id"]]
             tm = n.get("test_metadata")
             fails.append(f"{tm['name']}_{n['attached_node'].split('.')[-1]}_{n['column_name']}" if tm else n["name"])
-    con = duckdb.connect(str(proj / "shop.duckdb"), read_only=True)
-    h = ex.hashes(con, list(spec.models)); con.close()
+    con = duckdb.connect(str(proj / f"{spec.name}.duckdb"), read_only=True)
+    h = ex.hashes(con, list(spec.models)); con.close()  # database file is named after the project
     return h, sorted(fails), errs
 
 ok = True
 cases = [("clean", None)] + [(f"{s.fault_type}@{n}", (n, m.sql.replace(s.old, s.new))) for n, m in spec.models.items() for s in m.sites
-                               if s.fault_type in ("fanout_double_count", "dropped_coalesce", "timezone_date_boundary")][:3]
+                               if s.fault_type in ("fanout_double_count", "dropped_coalesce", "timezone_date_boundary",
+                                                   "schema_change_mishandled", "dedup_wrong_key")][:5]
 for label, override in cases:
     models = dict([override]) if override else None
     con = ex.build(spec, csvs, models)
