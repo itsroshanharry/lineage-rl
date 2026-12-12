@@ -142,7 +142,7 @@ class ProjectSpec:
         lines.append(f"group by {', '.join(group_by)}")
         sql = "\n".join(lines) + "\n"
         all_sites = [s for e in aggs for s in e.sites] + (sites or [])
-        return self._add(Model(name, layer, sql, cols, [source], all_sites, description))
+        return self._add(Model(name, layer, sql, cols, [source], all_sites, description, grain=list(group_by)))
 
     def dedup(self, name: str, layer: str, source: str, partition: list[str], order: str,
               sites: list[FaultSite] | None = None, description: str = "") -> Model:

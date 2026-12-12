@@ -356,3 +356,19 @@ def make_shift(rng: random.Random) -> dict:
     (always inside every reporting window) never happened."""
     return dict(region=rng.choice(REGIONS), after=rng.choice(["2024-07-01", "2024-08-01", "2024-09-01"]),
                 drop=round(rng.uniform(0.15, 0.35), 2))
+
+
+def filler_config(spec):
+    """Anchors for the domain-agnostic filler (only those that survive pruning)."""
+    from lineagerl.generator.filler import Anchor, Dim, FillerConfig
+    anchors = [
+        Anchor("int_order_totals_usd", "orders", "order_date",
+               [Dim("customer_id", "stg_customers", "customer_id", ["region", "segment"])]),
+        Anchor("int_customer_orders", "customer_orders", "order_date"),
+        Anchor("int_order_items_enriched", "items", None,
+               [Dim("order_id", "int_orders_completed", "order_id", ["channel"])]),
+        Anchor("int_product_sales", "product_sales", "order_month"),
+    ]
+    return FillerConfig(anchors=[a for a in anchors if a.model in spec.models],
+                        boundary_dates=CUTOFFS + [YEAR_START.isoformat()],
+                        money_thresholds=[25, 50, 100, 250, 500])

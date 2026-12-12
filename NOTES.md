@@ -2,6 +2,50 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: Settings: size, depth, fan-out, suspects, distractors (generator g2.1)
+
+**Added**
+- `filler.py`:
+  - `prune` drops leaf marts until the project fits `n_models` (15 is the floor; the core has 23);
+  - `grow` adds analysis branches (anchor → 1–4 derive steps → optional dimension join → mart),
+    with generic fault sites: reversed CASE, off-by-one on a flag or filter, truncating re-cast,
+    dropped coalesce on a left join, wrong join key;
+  - `fanout` raises the chance of dimension joins and of shared intermediates;
+  - `n_suspects` adds harmless money re-casts.
+- `distractors.py`:
+  - code distractors (TODO/FIXME comments, int→varchar→int casts, `nullif(x, -999999)`), each kept
+    only if the edited model's table is unchanged on both seeds and its tests still pass;
+  - a fake `git_log.txt`; the culprit commit, with a bland message, is included in 50% of fault
+    tasks, so neither "ignore the log" nor "blame the log" is a reliable shortcut.
+- Variant builds (`executor.build_variant`) rebuild only the fault model and its descendants
+  into a separate schema.
+- `generate_task` retries up to 6 structure attempts. Candidates are scored on (style honoured,
+  |depth − target|). The final project must also pass its tests on a third data seed.
+- `scripts/generate.py` runs a settings grid and writes an index, an error log and a summary.
+
+**Fixes from the 100-task grid runs**
+- *Prune deleted a mart that another mart reads* (`customer_ltv` ← `segment_summary`): 5/100
+  errors. Fixed: only leaf marts are dropped.
+- *Rename-fallback undetectable in 3/100 tasks.* The fault moves customers between cohorts, so the
+  totals in `acquisition_cohorts` stay the same and a `vague_report` cannot describe it. The site
+  was skipped instead of trying another symptom style. Fixed: the requested style is tried first,
+  then the other styles as a lower-scored candidate.
+- `wrong_value` keys now come from the aggregate's grain, and `vague_report` skips `avg_*` columns.
+
+**Result** (grid of 100: n_models 15–300, depth 1–6, fanout 0–3, distractors 0–10, suspects 0–5,
+10% false alarms)
+- 100/100 generated with 0 errors; mean 2.6 s, max 12.6 s per task (Windows).
+- Achieved depth: 1:17, 2:15, 3:10, 4:27, 5:10, 6:10, 7:1. The target was hit exactly on 47/90
+  and within 1 on 70/90.
+- Some fault types are pinned by structure: `wrong_fallback_after_rename` is always at depth 4
+  (only the all-history mart sees it) and `fanout_double_count` at 2–3.
+- **Decision:** difficulty tiers are built from *achieved* depth and style, which are recorded in
+  every task's answer key, not from the requested ones.
+- Requested symptom style honoured on 64/90 fault tasks. The usual miss is `test_fail` on a fault
+  that fails no test, which falls back to `wrong_value`.
+- `n_models` lands within ±2 of the target: a pruned mart can take several models with it, and a
+  branch's last mart can overshoot by one. The actual count is recorded.
+
 ## 2026-12-11: Linux checks in the Codespace
 
 - **Codespace.** `lineage-rl-dev-6q694gw57592rxj9` (Linux 6.8.0-1070-azure, Python 3.12, uv sync of the

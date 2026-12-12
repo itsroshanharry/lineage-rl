@@ -1,12 +1,12 @@
 """Assemble one task: plant a fault (or a real data shift), derive the answer key, write the symptom.
 
 generate_task(task_seed, settings) is a pure function of its arguments. The returned dict is
-JSON-serialisable and holds:
-- spec: everything needed to regenerate the agent-visible files (template, seeds, settings);
-- files: the agent-visible project (faulty SQL, visible-seed CSVs, tests, configs);
+JSON-serialisable:
+- spec: what is needed to regenerate the files (template, seeds, settings, attempt);
+- files: the agent-visible project (faulty SQL, visible-seed CSVs, tests, configs, git_log.txt);
 - symptom: the only description of the problem the agent gets;
-- answer: the hidden answer key (root cause, derived faulty columns, minimal patch, reference
-  hashes on the visible and held-out data seeds, original file digest). Never shown to the agent.
+- answer: the hidden answer key (root cause, derived faulty columns, minimal patch, depth,
+  reference hashes on the visible and held-out data seeds, original file digest, lineage).
 """
 from __future__ import annotations
 
@@ -16,42 +16,46 @@ from collections import deque
 from dataclasses import asdict, dataclass
 
 from lineagerl.generator import executor as ex
+from lineagerl.generator.distractors import add_code_distractors, git_log
 from lineagerl.generator.domains import TEMPLATES
+from lineagerl.generator.filler import grow, prune
+from lineagerl.generator.ir import refs_in
 from lineagerl.generator.project import files_digest, render_files
 
-GENERATOR_VERSION = "g2.0"
+GENERATOR_VERSION = "g2.1"
 FAULT_TYPES = [
     "wrong_join_key", "off_by_one_filter", "dropped_coalesce", "truncating_cast", "wrong_fallback_after_rename",
     "fanout_double_count", "timezone_date_boundary", "dedup_wrong_key", "unit_currency_mixup",
     "schema_change_mishandled", "wrong_aggregation_grain", "reversed_case_branch",
 ]
 SYMPTOM_STYLES = ["test_fail", "wrong_value", "vague_report"]
+MAX_ATTEMPTS = 6
+MAX_SITE_TRIES = 40
 
 
 @dataclass
 class Settings:
     template: str = "ecommerce"
-    fault_type: str | None = None  # None = any (seeded choice)
+    n_models: int | None = None        # None = the template's core size
+    fault_type: str | None = None      # None = any (seeded choice)
+    fault_depth: int | None = None     # target edges from root cause to the symptom's model
+    fanout: int = 1                    # 0-3
+    n_distractors: int = 0             # 0-10, code edits + git-log entries
+    n_suspects: int = 0                # harmless touches of money columns in branches
     symptom_style: str = "wrong_value"
     false_alarm: bool = False
-    # Filled in by later steps of Phase 1 (filler and distractors); recorded so tasks are self-describing.
-    n_models: int | None = None
-    fault_depth: int | None = None
-    fanout: int = 0
-    n_distractors: int = 0
-    n_suspects: int = 0
 
 
 class NoValidFault(Exception):
     pass
 
 
+# ---------------------------------------------------------------------- helpers
 def _csvs(tpl, data) -> dict[str, str]:
     return {s.name: ex.rows_to_csv([c for c, _ in s.cols], data[s.name]) for s in tpl.SEEDS}
 
 
-def _depths(spec, start: str) -> dict[str, int]:
-    """Shortest downstream distance (edges) from `start` to every model."""
+def _dist_from(spec, start: str) -> dict[str, int]:
     ch, dist, q = spec.children(), {start: 0}, deque([start])
     while q:
         n = q.popleft()
@@ -63,7 +67,6 @@ def _depths(spec, start: str) -> dict[str, int]:
 
 
 def _diff_size(old_sql: str, new_sql: str) -> int:
-    """Changed lines (added + removed) between two versions of a file."""
     return sum(1 for line in difflib.unified_diff(old_sql.splitlines(), new_sql.splitlines(), lineterm="", n=0)
                if line[:1] in "+-" and not line.startswith(("+++", "---")))
 
@@ -72,143 +75,252 @@ def _fmt(v) -> str:
     return ex.canon(v).removeprefix("s:")
 
 
-def _wrong_value(con_clean, con_bad, mart: str, rng: random.Random) -> str | None:
-    """'For <key> = <k>, <mart>.<col> shows X; the expected value is Y.'"""
-    cols = [d[0] for d in con_clean.execute(f'select * from "{mart}" limit 0').description]
-    types = [str(d[1]) for d in con_clean.execute(f'select * from "{mart}" limit 0').description]
-    keys = [c for c, t in zip(cols, types) if not any(x in t.upper() for x in ("DECIMAL", "DOUBLE", "BIGINT", "HUGEINT", "INTEGER"))
-            or c.endswith("_id")] or cols[:1]
+def _test_models(spec) -> dict[str, list[str]]:
+    out = {ex.test_id(t): [t.model] for t in spec.schema_tests}
+    out.update({t.name: refs_in(t.sql) for t in spec.singular_tests})
+    return out
+
+
+def _numeric(t) -> bool:
+    return any(x in str(t).upper() for x in ("DECIMAL", "DOUBLE", "INTEGER", "BIGINT", "HUGEINT"))
+
+
+def _wrong_value(ca, ra, cb, rb, model, rng) -> str | None:
+    desc = ca.execute(f"select * from {ex.q(ra)} limit 0").description
+    cols = [d[0] for d in desc]
+    keys = [k for k in model.grain if k in cols] or [c for c, d in zip(cols, desc) if not _numeric(d[1])][:2] or cols[:1]
     vals = [c for c in cols if c not in keys]
-    clean = {tuple(r[:len(keys)]): r[len(keys):] for r in con_clean.execute(f'select {", ".join(keys + vals)} from "{mart}"').fetchall()}
-    bad = {tuple(r[:len(keys)]): r[len(keys):] for r in con_bad.execute(f'select {", ".join(keys + vals)} from "{mart}"').fetchall()}
-    diffs = []
-    for k in sorted(set(clean) & set(bad), key=lambda t: tuple(_fmt(x) for x in t)):
-        for c, a, b in zip(vals, clean[k], bad[k]):
-            if ex.canon(a) != ex.canon(b):
-                diffs.append((k, c, a, b))
+    sel = ", ".join(keys + vals)
+    A = {tuple(r[:len(keys)]): r[len(keys):] for r in ca.execute(f"select {sel} from {ex.q(ra)}").fetchall()}
+    B = {tuple(r[:len(keys)]): r[len(keys):] for r in cb.execute(f"select {sel} from {ex.q(rb)}").fetchall()}
     where = lambda k: " and ".join(f"{kc} = {_fmt(kv)}" for kc, kv in zip(keys, k))  # noqa: E731
+    order = lambda t: tuple(_fmt(x) for x in t)  # noqa: E731
+    diffs = [(k, c, a, b) for k in sorted(set(A) & set(B), key=order)
+             for c, a, b in zip(vals, A[k], B[k]) if ex.canon(a) != ex.canon(b)]
     if diffs:
         k, c, a, b = rng.choice(diffs)
-        return (f"In mart `{mart}`, the row where {where(k)} shows {c} = {_fmt(b)}. The finance team is confident the "
-                f"correct value is {_fmt(a)}.")
-    missing, extra = sorted(set(clean) - set(bad), key=str), sorted(set(bad) - set(clean), key=str)
+        return (f"In mart `{model.name}`, the row where {where(k)} shows {c} = {_fmt(b)}. The finance team is "
+                f"confident the correct value is {_fmt(a)}.")
+    missing, extra = sorted(set(A) - set(B), key=order), sorted(set(B) - set(A), key=order)
     if missing:
-        return f"In mart `{mart}`, the row where {where(missing[0])} is missing, but it should be there."
+        return f"In mart `{model.name}`, the row where {where(missing[0])} is missing, but it should be there."
     if extra:
-        return f"In mart `{mart}`, there is an unexpected row where {where(extra[0])}."
+        return f"In mart `{model.name}`, there is an unexpected row where {where(extra[0])}."
     return None
 
 
-def _vague(con_clean, con_bad, mart: str, rng: random.Random) -> str | None:
-    """'<metric> in <mart> looks ~N% low/high' with no exact numbers."""
-    desc = con_clean.execute(f'select * from "{mart}" limit 0').description
-    nums = [d[0] for d in desc if any(x in str(d[1]).upper() for x in ("DECIMAL", "DOUBLE", "INTEGER", "BIGINT", "HUGEINT"))
-            and not d[0].endswith("_id")]
+def _vague(ca, ra, cb, rb, model, rng) -> str | None:
+    desc = ca.execute(f"select * from {ex.q(ra)} limit 0").description
+    nums = [d[0] for d in desc if _numeric(d[1]) and not d[0].endswith("_id") and not d[0].startswith("avg_")
+            and d[0] not in model.grain]
     rng.shuffle(nums)
     for c in nums:
-        a = con_clean.execute(f'select sum("{c}") from "{mart}"').fetchone()[0]
-        b = con_bad.execute(f'select sum("{c}") from "{mart}"').fetchone()[0]
+        a = ca.execute(f'select sum("{c}") from {ex.q(ra)}').fetchone()[0]
+        b = cb.execute(f'select sum("{c}") from {ex.q(rb)}').fetchone()[0]
         if a in (None, 0) or b is None or a == b:
             continue
         pct = float(b - a) / float(abs(a)) * 100
         if abs(pct) < 0.5:
             continue
         approx = round(abs(pct)) if abs(pct) < 10 else 5 * round(abs(pct) / 5)
-        word = "low" if pct < 0 else "high"
-        return (f"A stakeholder reports: \"the total {c.replace('_', ' ')} in `{mart}` looks about {max(approx, 1)}% "
-                f"too {word} compared with what we expected.\" Nobody has said which part of the pipeline is responsible.")
+        return (f"A stakeholder reports: \"the total {c.replace('_', ' ')} in `{model.name}` looks about "
+                f"{max(approx, 1)}% too {'low' if pct < 0 else 'high'} compared with what we expected.\" "
+                f"Nobody has said which part of the pipeline is responsible.")
     return None
 
 
+def _make_spec(tpl, s: Settings, rng: random.Random):
+    spec = tpl.build_core(rng)
+    target = s.n_models or len(spec.models)
+    info = {"core_models": len(spec.models)}
+    if target < len(spec.models):
+        prune(spec, target, rng)
+    elif target > len(spec.models):
+        info.update(grow(spec, tpl.filler_config(spec), target, rng, fanout=s.fanout, n_suspects=s.n_suspects))
+    return spec, info
+
+
+# ---------------------------------------------------------------------- main
 def generate_task(task_seed: int, settings: Settings) -> dict:
-    rng = random.Random(f"{GENERATOR_VERSION}:{task_seed}")
-    tpl = TEMPLATES[settings.template]
+    last = None
+    for attempt in range(MAX_ATTEMPTS):
+        try:
+            return _generate(task_seed, settings, attempt)
+        except NoValidFault as e:
+            last = e
+    raise NoValidFault(f"{settings.template}-{task_seed}: no valid task in {MAX_ATTEMPTS} attempts ({last})")
+
+
+def _generate(task_seed: int, s: Settings, attempt: int) -> dict:
+    rng = random.Random(f"{GENERATOR_VERSION}:{task_seed}:{attempt}")
+    tpl = TEMPLATES[s.template]
     structure_seed, visible_seed, heldout_seed = rng.randrange(2**31), rng.randrange(2**31), rng.randrange(2**31)
-    spec = tpl.build_core(random.Random(structure_seed))
+    spec, build_info = _make_spec(tpl, s, random.Random(structure_seed))
     marts = spec.marts()
-    shift = None
-    if settings.false_alarm:
-        shift = tpl.make_shift(random.Random(visible_seed)) if hasattr(tpl, "make_shift") else None
-        if shift is None:
-            raise NoValidFault("template has no false-alarm shift")
+    shift = tpl.make_shift(random.Random(visible_seed)) if s.false_alarm else None
     vis_csv = _csvs(tpl, tpl.make_data(random.Random(visible_seed), shift))
     held_csv = _csvs(tpl, tpl.make_data(random.Random(heldout_seed)))
-    con_vis = ex.build(spec, vis_csv)
-    con_held = ex.build(spec, held_csv)
-    clean_fail = ex.run_tests(spec, con_vis) + ex.run_tests(spec, con_held)
-    if clean_fail:
-        raise NoValidFault(f"clean project fails tests: {clean_fail}")
+    con_vis, con_held = ex.build(spec, vis_csv), ex.build(spec, held_csv)
+    if ex.run_tests(spec, con_vis) or ex.run_tests(spec, con_held):
+        raise NoValidFault("clean project fails its tests")
 
-    if settings.false_alarm:
-        # The comparison baseline is the same data without the shift: the change is real.
+    # ---- code distractors: kept only if the edited model's table is unchanged on both seeds
+    edits: list[dict] = []
+    if s.n_distractors:
+        accepted = {n: m.sql for n, m in spec.models.items()}
+
+        def is_harmless(sp) -> bool:
+            changed = [n for n, m in sp.models.items() if accepted.get(n) != m.sql]
+            ok = True
+            for con in (con_vis, con_held):
+                rel = ex.build_variant(con, sp, {n: sp.models[n].sql for n in changed}, "d")
+                ok = ok and all(ex.table_hash(con, rel[n]) == ex.table_hash(con, n) for n in changed)
+                ok = ok and not ex.run_tests(sp, con, rel)
+            if ok:
+                accepted.update({n: sp.models[n].sql for n in changed})
+            return ok
+
+        edits = add_code_distractors(spec, (s.n_distractors + 1) // 2, rng, is_harmless)
+
+    test_models = _test_models(spec)
+    if s.false_alarm:
         con_base = ex.build(spec, _csvs(tpl, tpl.make_data(random.Random(visible_seed))))
         changed = [m for m in marts if ex.table_hash(con_base, m) != ex.table_hash(con_vis, m)]
-        symptom = None
+        symptom, sym_model = None, None
         for m in rng.sample(changed, len(changed)):
-            symptom = _vague(con_base, con_vis, m, rng)
+            symptom = _vague(con_base, m, con_vis, m, spec.models[m], rng)
             if symptom:
+                sym_model = m
                 break
         if not symptom:
-            raise NoValidFault("shift not visible in any mart")
+            raise NoValidFault("data shift not visible in any mart")
         files = render_files(spec, vis_csv)
         answer = dict(verdict="no_fault", root_cause_model=None, faulty_columns=[], fault_type=None, patch=None,
-                      minimal_patch_lines=0, changed_marts=changed, failing_tests=[], depth=None, shift=shift)
+                      minimal_patch_lines=0, changed_marts=changed, failing_tests=[], depth=None, shift=shift,
+                      symptom_model=sym_model, symptom_style_used="vague_report", suspects=[])
+        culprit = None
     else:
-        sites = [(n, s) for n, m in spec.models.items() for s in m.sites
-                 if settings.fault_type in (None, s.fault_type)]
-        rng.shuffle(sites)
-        for name, s in sites:
-            m = spec.models[name]
-            bad_sql = m.sql.replace(s.old, s.new)
-            try:
-                bad_vis = ex.build(spec, vis_csv, {name: bad_sql})
-                bad_held = ex.build(spec, held_csv, {name: bad_sql})
-            except ex.BuildError:
-                continue  # a fault must never be a compile error
-            rc_vis = ex.table_hash(bad_vis, name) != ex.table_hash(con_vis, name)
-            rc_held = ex.table_hash(bad_held, name) != ex.table_hash(con_held, name)
-            changed = [x for x in marts if ex.table_hash(bad_vis, x) != ex.table_hash(con_vis, x)]
-            failing = ex.run_tests(spec, bad_vis)
-            if rc_vis and rc_held and (changed or failing):
-                break
-        else:
-            raise NoValidFault(f"no detectable site for {settings.fault_type}")
-        cc, fc = ex.column_value_hashes(con_vis, name), ex.column_value_hashes(bad_vis, name)
-        faulty_cols = sorted(c for c in cc if cc[c] != fc.get(c))
-        dist = _depths(spec, name)
-        affected = changed or [t for t in marts if t in dist]
-        depth = min(dist[x] for x in affected if x in dist) if affected else None
-        style = settings.symptom_style
-        symptom = None
-        if style == "test_fail" and failing:
-            symptom = (f"After the latest change, `dbt test` reports failing data test(s): "
-                       f"{', '.join(f'`{t}`' for t in failing)}. Nothing errors at compile time.")
-        if symptom is None and changed:
-            for x in rng.sample(changed, len(changed)):
-                symptom = (_vague if style == "vague_report" else _wrong_value)(con_vis, bad_vis, x, rng)
-                if symptom:
-                    break
-        if symptom is None:
-            symptom = (f"After the latest change, `dbt test` reports failing data test(s): "
-                       f"{', '.join(f'`{t}`' for t in failing)}. Nothing errors at compile time.")
-            style = "test_fail"
-        files = render_files(spec, vis_csv, {name: bad_sql})
-        answer = dict(verdict="fault", root_cause_model=name, faulty_columns=faulty_cols, fault_type=s.fault_type,
-                      patch=dict(path=m.path, faulty=s.new, fixed=s.old), fault_note=s.note,
-                      minimal_patch_lines=_diff_size(bad_sql, m.sql), changed_marts=changed, failing_tests=failing,
-                      depth=depth, symptom_style_used=style)
+        answer, symptom, bad_sql = _plant(spec, s, rng, con_vis, con_held, marts, test_models)
+        files = render_files(spec, vis_csv, {answer["root_cause_model"]: bad_sql})
+        culprit = dict(model=answer["root_cause_model"], col=(answer["faulty_columns"] or ["x"])[0])
 
+    # Phase 1 exit criterion: the final clean project also builds and passes its tests on a third seed.
+    third_seed = rng.randrange(2**31)
+    if ex.run_tests(spec, ex.build(spec, _csvs(tpl, tpl.make_data(random.Random(third_seed))))):
+        raise NoValidFault("clean project fails its tests on the third data seed")
+    if s.n_distractors:
+        log, included = git_log(spec, rng, max(1, s.n_distractors - len(edits)), culprit)
+        files["git_log.txt"] = log
+        answer["git_log_has_culprit"] = included
+    answer["distractors"] = edits
     graded = marts + ([answer["root_cause_model"]] if answer["root_cause_model"] else [])
     answer["reference_hashes"] = {"visible": ex.hashes(con_vis, graded), "heldout": ex.hashes(con_held, graded)}
     answer["hash_version"] = ex.HASH_VERSION
     answer["original_digest"] = files_digest(files)
     answer["lineage"] = {n: {c.name: [f"{p}.{pc}" for p, pc in c.lineage] for c in m.cols} for n, m in spec.models.items()}
     return dict(
-        id=f"{settings.template}-{task_seed}",
+        id=f"{s.template}-{task_seed}",
         generator_version=GENERATOR_VERSION,
-        spec=dict(task_seed=task_seed, settings=asdict(settings), structure_seed=structure_seed,
-                  visible_seed=visible_seed, heldout_seed=heldout_seed, n_models=len(spec.models), marts=marts),
+        spec=dict(task_seed=task_seed, attempt=attempt, settings=asdict(s), structure_seed=structure_seed,
+                  visible_seed=visible_seed, heldout_seed=heldout_seed, third_seed=third_seed, n_models=len(spec.models), marts=marts,
+                  build=build_info),
         files=files,
         symptom=symptom,
         answer=answer,
     )
+
+
+def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
+    """Choose a fault site (honouring fault_type and fault_depth), verify it, write the symptom."""
+    sites = [(n, st) for n, m in spec.models.items() for st in m.sites if s.fault_type in (None, st.fault_type)]
+    if not sites:
+        raise NoValidFault(f"no site for {s.fault_type}")
+    dists = {n: _dist_from(spec, n) for n in {n for n, _ in sites}}
+    rng.shuffle(sites)
+    if s.fault_depth:  # sites that can reach some mart at exactly the target distance first
+        sites.sort(key=lambda x: min((abs(d - s.fault_depth) for t, d in dists[x[0]].items() if t in marts),
+                                     default=99))
+    best = None
+    for name, st in sites[:MAX_SITE_TRIES]:
+        m = spec.models[name]
+        bad_sql = m.sql.replace(st.old, st.new)
+        try:
+            rel_v = ex.build_variant(con_vis, spec, {name: bad_sql}, "f")
+            rel_h = ex.build_variant(con_held, spec, {name: bad_sql}, "f")
+        except ex.BuildError:
+            continue  # a fault must never be a compile error
+        rc_vis = ex.table_hash(con_vis, rel_v[name]) != ex.table_hash(con_vis, name)
+        rc_held = ex.table_hash(con_held, rel_h[name]) != ex.table_hash(con_held, name)
+        changed = [x for x in marts if ex.table_hash(con_vis, rel_v[x]) != ex.table_hash(con_vis, x)]
+        failing = ex.run_tests(spec, con_vis, rel_v)
+        if not (rc_vis and rc_held and (changed or failing)):
+            continue
+        dist = dists[name]
+        # where the symptom can be shown, and at what depth
+        options = [("mart", x, dist[x]) for x in changed] + \
+                  [("test", t, min(dist.get(mm, 99) for mm in test_models[t])) for t in failing]
+        if s.symptom_style == "test_fail" and failing:
+            pool = [o for o in options if o[0] == "test"]
+        else:
+            pool = [o for o in options if o[0] == "mart"] or options
+        if s.fault_depth:
+            pool.sort(key=lambda o: (abs(o[2] - s.fault_depth), rng.random()))
+        else:
+            rng.shuffle(pool)
+        symptom = None
+        styles = [s.symptom_style] + [x for x in ("wrong_value", "test_fail", "vague_report") if x != s.symptom_style]
+        for want in styles:  # requested style first; others only as a lower-scored fallback
+            for kind, where, depth in ([o for o in pool if o[0] == "test"] if want == "test_fail"
+                                       else [o for o in options if o[0] == "mart"] if want != s.symptom_style
+                                       else pool)[:4]:
+                if want == "test_fail" or kind == "test":
+                    if not failing:
+                        break
+                    symptom = (f"After the latest change, `dbt test` reports failing data test(s): "
+                               f"{', '.join(f'`{t}`' for t in failing)}. Nothing errors at compile time.")
+                    style = "test_fail"
+                    where, depth = min(((t, min(dist.get(mm, 99) for mm in test_models[t])) for t in failing),
+                                       key=lambda x: x[1])
+                else:
+                    fn = _vague if want == "vague_report" else _wrong_value
+                    symptom = fn(con_vis, where, con_vis, rel_v[where], spec.models[where], rng)
+                    style = want
+                if symptom:
+                    break
+            if symptom:
+                break
+        if symptom is None:
+            continue
+        cc = ex.column_value_hashes(con_vis, name)
+        fc = ex.column_value_hashes(con_vis, rel_v[name])
+        cand = dict(verdict="fault", root_cause_model=name, faulty_columns=sorted(c for c in cc if cc[c] != fc.get(c)),
+                    fault_type=st.fault_type, fault_note=st.note,
+                    patch=dict(path=m.path, faulty=st.new, fixed=st.old),
+                    minimal_patch_lines=_diff_size(bad_sql, m.sql), changed_marts=changed, failing_tests=failing,
+                    depth=depth, symptom_model=where, symptom_style_used=style,
+                    suspects=_suspects(spec, name, where))
+        # score: requested style honoured, then distance from the requested depth
+        score = (style != s.symptom_style, abs(depth - s.fault_depth) if s.fault_depth else 0)
+        if score == (False, 0):
+            return cand, symptom, bad_sql
+        if best is None or score < best[0]:
+            best = (score, (cand, symptom, bad_sql))
+    if best:
+        return best[1]
+    raise NoValidFault(f"no detectable site for {s.fault_type}")
+
+
+def _suspects(spec, rc: str, symptom_model: str) -> list[str]:
+    """Models strictly between the root cause and the symptom's model that transform (not just
+    pass through) a column: plausible places to look that are innocent."""
+    down = _dist_from(spec, rc)
+    targets = [symptom_model] if symptom_model in spec.models else []
+    out = []
+    for n, m in spec.models.items():
+        if n in (rc, symptom_model) or n not in down:
+            continue
+        if not any(t in _dist_from(spec, n) for t in targets):
+            continue
+        if m.sites:  # it has patterns where a bug could live
+            out.append(n)
+    return sorted(out)

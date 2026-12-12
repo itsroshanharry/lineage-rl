@@ -43,6 +43,8 @@ class Model:
     parents: list[str]
     sites: list[FaultSite] = field(default_factory=list)
     description: str = ""
+    grain: list[str] = field(default_factory=list)
+    """Row key of an aggregate (its group-by columns); empty when unknown."""
 
     def col(self, name: str) -> Col:
         for c in self.cols:
@@ -93,9 +95,10 @@ def ref(name: str) -> str:
     return "{{ ref('" + name + "') }}"
 
 
-def render(sql: str) -> str:
-    """Replace dbt refs with bare table names (the in-process executor's view of a model)."""
-    return REF_RE.sub(lambda m: m.group(1), sql)
+def render(sql: str, resolve=None) -> str:
+    """Replace dbt refs with table names (the in-process executor's view of a model).
+    `resolve` maps a model name to the (quoted) relation to read; default: the bare name."""
+    return REF_RE.sub(lambda m: resolve(m.group(1)) if resolve else m.group(1), sql)
 
 
 def refs_in(sql: str) -> list[str]:
