@@ -26,6 +26,10 @@ scoring in a fresh sandbox (solver marker absent, grader-owned projects, dbt on 
 | `bash` / lineage | 2 | 1.0, 1.0 | yes | 88 s | 19 s | 23–24 s (2 concurrent) |
 | `rlm` / basic | 2 | 1.0, 1.0 | yes | 132 s (incl. nano-rlm install) | 36 s | 23 s (2 concurrent) |
 
+- Wrong submissions through the same live path (`--mode`, `bash` / basic, 2 fault tasks each):
+  `nofix` (right root cause, no edit) scored reward 0.3, success 0, first failing check
+  `2_fixed_on_heldout`; `tamper` (the reference fix plus a new `models/zz_scratch.sql`) scored 0.3,
+  success 0, first failing check `4_edit_scope`. Both as expected.
 - The driver first reported FAIL on a passing run: `traces.jsonl` has one line per episode with the
   traces inside, and it read the episode as a trace. Fixed.
 - Phase 2 exit, local part: met. The Prime-sandbox part needs `PRIME_API_KEY` and credits, so it waits
