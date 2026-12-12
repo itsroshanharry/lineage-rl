@@ -18,6 +18,14 @@ there is no linked-account suspension clause.
   tried to push to it as a collaborator.
 - The CLI is logged in locally and in the Codespace, and the Codespaces secret is updated.
 
+**Check on the new account.** Hosted eval `ztfkjxqdqs6st601feb8sai2`: gpt-6-luna, `test_easy`, 5 × 1,
+Hub 0.0.4. 0 errors.
+- Every sandbox booted the new image ("pre-baked in the image"); agent setup took 11.8–13.9 s.
+- Success 4/5; root cause and evidence recall 1.0.
+- The failure is again `saas_billing-7000000004` (off-by-one). luna also failed it in the first
+  smoke test, the same way.
+- Cost about $0.01.
+
 **What stays valid.** Every result logged so far: the Phase 4 smoke and the Phase 5 luna and 20b
 runs (versions 0.0.2–0.0.3 under `itsroshanharry`). The task content, grader and image contents are
 unchanged; only the namespace moved. Their run ids stay in this log.
