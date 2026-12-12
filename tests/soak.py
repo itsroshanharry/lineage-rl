@@ -1,6 +1,6 @@
 """Grader soak test: grade known-correct and known-wrong fixes, expect zero wrong grades.
 
-  python tests/soak.py --index data/phase1_exit/index.jsonl --n 500 --out data/soak [--max-models 80]
+  python tests/soak.py --index data/phase1_exit_g23/index.jsonl --n 500 --out data/soak [--max-models 80]
 
 For each of the first N fault tasks of the index (with at most --max-models models), two submissions
 are graded with real dbt through grader v3's local path:
@@ -72,7 +72,7 @@ KINDS = [lambda t, w: (wrong_no_fix(t, w), "no_fix")[1], wrong_downstream, wrong
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", default="data/phase1_exit/index.jsonl")
+    ap.add_argument("--index", default="data/phase1_exit_g23/index.jsonl")
     ap.add_argument("--n", type=int, default=500)
     ap.add_argument("--max-models", type=int, default=80)
     ap.add_argument("--out", default="data/soak")
