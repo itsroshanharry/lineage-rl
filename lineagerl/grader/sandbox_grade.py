@@ -2,12 +2,12 @@
 test and the audits). Self-contained: stdlib + duckdb + `canon.py` (copied next to this file), and the
 `dbt` binary.
 
-  python sandbox_grade.py --dbt DBT --tables t1,t2 [--timeout S] PROJECT_DIR [PROJECT_DIR ...]
+  python sandbox_grade.py --dbt DBT --tables t1,t2 [--timeout S] [--mode build|separate] PROJECT_DIR ...
 
 Each project directory is a complete dbt project written by the grader (its own seeds, tests and
-config; only models/*.sql may come from the agent). The projects are built concurrently, each with
-`dbt seed`, `dbt run`, `dbt test` (not `dbt build`, which skips models downstream of a failing
-test). Prints one JSON object on stdout:
+config; only models/*.sql may come from the agent). The projects are built concurrently. Mode
+`build` (default): one `dbt build` with every test at severity `warn`, so a failing test never skips
+the models after it. Mode `separate`: `dbt seed`, `dbt run`, `dbt test`. Prints one JSON object on stdout:
 
   {"projects": {DIR: {"seed_ok", "run_errors", "run_skipped", "run_ok", "failing_tests",
                       "test_errors", "hashes": {table: hash|null}, "timed_out", "parse_error",
@@ -64,7 +64,75 @@ def test_name(node: dict) -> str:
     return node["name"]
 
 
+def hash_tables(proj: Path, tables: list[str], out: dict) -> None:
+    db = next(iter(proj.glob("*.duckdb")), None)
+    if db is None:
+        return
+    import duckdb
+
+    con = duckdb.connect(str(db), read_only=True)
+    present = {r[0] for r in con.execute(
+        "select table_name from information_schema.tables where table_schema = 'main'").fetchall()}
+    for t in tables:
+        if t in present:
+            out["hashes"][t] = table_hash(con, t)
+    con.close()
+
+
+WARN_TESTS = "\n# added by the grader: failing tests must not stop `dbt build` from building later models\n" \
+             "data_tests:\n  +severity: warn\n"
+
+
+def grade_project_build(dbt: str, proj: Path, tables: list[str], timeout: int) -> dict:
+    """One `dbt build` (seeds, models and tests in one dbt start-up). The grader owns dbt_project.yml and
+    sets every test to severity `warn`, so a failing test never skips the models after it; a failing test
+    is still reported, as status `warn` with its failure count. Same outcome as seed/run/test (checked by
+    tests/grader_modes.py), about three times faster for small projects."""
+    t0 = time.time()
+    out: dict = dict(seed_ok=False, run_errors=[], run_skipped=[], run_ok=0, failing_tests=[], test_errors=[],
+                     hashes={t: None for t in tables}, timed_out=False, parse_error=False, log_tail="")
+    yml = proj / "dbt_project.yml"
+    if "+severity: warn" not in yml.read_text():
+        yml.write_text(yml.read_text() + WARN_TESTS)
+    code, log, results, nodes, to = run_dbt(dbt, proj, ["build"], timeout)
+    if to:
+        out.update(timed_out=True, log_tail=log[-3000:])
+    elif not results:
+        if any(m in log for m in AGENT_ERRORS):
+            out.update(parse_error=True, log_tail=log[-3000:], seconds=round(time.time() - t0, 1))
+            return out
+        raise GraderFault(f"dbt build reported no results in {proj} (exit {code}): {log[-2000:]}")
+    seeds = [r for r in results if r["unique_id"].startswith("seed.")]
+    if not to and (not seeds or any(r["status"] != "success" for r in seeds)):
+        raise GraderFault(f"the grader's own seeds did not load in {proj}: {log[-2000:]}")
+    out["seed_ok"] = bool(seeds)
+    for r in results:
+        uid = r["unique_id"]
+        if uid.startswith("model."):
+            name = uid.split(".")[-1]
+            if r["status"] == "success":
+                out["run_ok"] += 1
+            elif r["status"] == "skipped":
+                out["run_skipped"].append(name)
+            else:
+                out["run_errors"].append({"model": name, "message": (r.get("message") or "")[:500]})
+        elif uid.startswith("test."):
+            node = nodes.get(uid, {"name": uid.split(".")[2]})
+            if r["status"] in ("fail", "warn"):
+                out["failing_tests"].append(test_name(node))
+            elif r["status"] != "pass":
+                out["test_errors"].append({"test": test_name(node), "status": r["status"],
+                                           "message": (r.get("message") or "")[:300]})
+    hash_tables(proj, tables, out)
+    out["failing_tests"].sort()
+    out["run_skipped"].sort()
+    out["run_errors"].sort(key=lambda e: e["model"])
+    out["seconds"] = round(time.time() - t0, 1)
+    return out
+
+
 def grade_project(dbt: str, proj: Path, tables: list[str], timeout: int) -> dict:
+    """Three dbt start-ups: seed, run, test (kept as the reference mode; see grade_project_build)."""
     t0 = time.time()
     out: dict = dict(seed_ok=False, run_errors=[], run_skipped=[], run_ok=0, failing_tests=[], test_errors=[],
                      hashes={t: None for t in tables}, timed_out=False, parse_error=False, log_tail="")
@@ -109,18 +177,10 @@ def grade_project(dbt: str, proj: Path, tables: list[str], timeout: int) -> dict
             elif r["status"] != "pass":
                 out["test_errors"].append({"test": test_name(node), "status": r["status"],
                                            "message": (r.get("message") or "")[:300]})
-    db = next(iter(proj.glob("*.duckdb")), None)
-    if db is not None:
-        import duckdb
-
-        con = duckdb.connect(str(db), read_only=True)
-        present = {r[0] for r in con.execute(
-            "select table_name from information_schema.tables where table_schema = 'main'").fetchall()}
-        for t in tables:
-            if t in present:
-                out["hashes"][t] = table_hash(con, t)
-        con.close()
+    hash_tables(proj, tables, out)
     out["failing_tests"].sort()
+    out["run_skipped"].sort()
+    out["run_errors"].sort(key=lambda e: e["model"])
     out["seconds"] = round(time.time() - t0, 1)
     return out
 
@@ -130,12 +190,13 @@ def main() -> int:
     ap.add_argument("--dbt", default="dbt")
     ap.add_argument("--tables", required=True)
     ap.add_argument("--timeout", type=int, default=600)
+    ap.add_argument("--mode", choices=["build", "separate"], default="build")
     ap.add_argument("projects", nargs="+")
     a = ap.parse_args()
     tables = [t for t in a.tables.split(",") if t]
     try:
         with ThreadPoolExecutor(len(a.projects)) as pool:
-            futs = {p: pool.submit(grade_project, a.dbt, Path(p).resolve(), tables, a.timeout) for p in a.projects}
+            futs = {p: pool.submit(grade_project_build if a.mode == "build" else grade_project, a.dbt, Path(p).resolve(), tables, a.timeout) for p in a.projects}
             res = {p: f.result() for p, f in futs.items()}
     except (GraderFault, FileNotFoundError) as e:
         print(json.dumps({"grader_fault": str(e)[-3000:]}))

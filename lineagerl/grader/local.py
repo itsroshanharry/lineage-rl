@@ -60,7 +60,7 @@ def write_workspace(task: dict, workspace: Path) -> None:
 
 
 def run_sandbox_grade(projects: dict[str, dict[str, str]], tables: list[str], work: Path, dbt: str,
-                      timeout: int = 600) -> dict:
+                      timeout: int = 600, mode: str = "build") -> dict:
     shutil.rmtree(work, ignore_errors=True)
     for d, files in projects.items():
         for rel, text in files.items():
@@ -70,7 +70,7 @@ def run_sandbox_grade(projects: dict[str, dict[str, str]], tables: list[str], wo
     for f in ("sandbox_grade.py", "canon.py"):
         shutil.copy(HERE / f, work / f)
     res = subprocess.run([sys.executable, str(work / "sandbox_grade.py"), "--dbt", dbt, "--tables", ",".join(tables),
-                          "--timeout", str(timeout), *[str(work / d) for d in projects]],
+                          "--timeout", str(timeout), "--mode", mode, *[str(work / d) for d in projects]],
                          capture_output=True, text=True)
     if res.returncode != 0:
         raise RuntimeError(f"grader fault (exit {res.returncode}): {res.stdout[-2000:]} {res.stderr[-2000:]}")
