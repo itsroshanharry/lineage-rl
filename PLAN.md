@@ -141,9 +141,10 @@ once" pitch looks synthetic, and a model can learn the generator's habits instea
 4. State the limitation plainly in the README's "Scope and caveats".
 
 Status (2026-12-12): step 1 done in generator g3.0 (see NOTES). It found that the search space
-upstream of the symptom stays near 15 models at every size. Follow-up before the hard tier is
-frozen for good: make large projects converge (marts whose upstream sets grow with size), then
-re-measure with `analysis/search_space.py`.
+upstream of the symptom stays near 15 models at every size. Fixed by interposing a quarter of the
+padding inside the existing lineage: the median is now 15 / 16 / 26 / 37 by size tier, and the
+fixed splits were frozen on that generator (g3.0). Step 2's structural part is
+`analysis/search_space.py --padding-ablation`; its model part runs in Phase 5. Step 3 waits for budget.
 
 ### Phase 4: Package
 `load_environment`/taskset with splits `train` (infinite), `test` (held-out template and fault

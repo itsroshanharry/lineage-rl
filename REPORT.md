@@ -1,0 +1,185 @@
+# LineageRL: report
+
+Status: **draft**. Phases 1–3 are complete and their numbers are final for generator g3.0 and
+grader v3. Phase 4 is partly done; Phase 5 (model baselines) has not run yet. Every keep, drop and
+fix decision is in [`NOTES.md`](NOTES.md), newest first, with its reason.
+
+## What the environment is
+
+A generator builds a dbt project on DuckDB, plants one fault upstream, and describes only a
+downstream symptom. The agent must find the root-cause model and fix it there. Grading is
+deterministic: the agent's `models/*.sql` are rebuilt in a fresh sandbox against the grader's own
+copy of the project, on the visible data seed and on a held-out seed, and the tables are compared by
+hash with the reference fix. No LLM judge is involved.
+
+## Phase 1: generator
+
+| Item | Result |
+|---|---|
+| Templates | `ecommerce`, `saas_billing`, `ad_spend` (train); `logistics` (held out) |
+| Fault types | 12: the probe's 6 (wrong join key, off-by-one filter, dropped COALESCE, truncating cast, wrong fallback after rename, fan-out double count) and 6 new (timezone/date boundary, dedup on wrong key, unit/currency mix-up, schema change handled wrong, wrong aggregation grain, reversed CASE branch) |
+| Settings | `n_models` 15–300, `fault_depth` 1–6, `fanout`, `n_suspects`, `n_distractors` 0–10 (code and a fake git log), `symptom_style` (`test_fail`, `wrong_value`, `vague_report`), `false_alarm` (~10%) |
+| Faulty columns | Derived from data: the root-cause model's columns that differ between the clean and faulty builds |
+| Lineage | Column-level lineage written by the generator; cross-checked with sqlglot (0 disagreements on 16,508–22,162 columns at 200–300 models) |
+
+**Exit run, generator g3.0** (1,000 tasks across the settings grid): all four criteria pass.
+- 1,000/1,000 generated, 0 errors (12 needed one retry); mean 2.6 s per task.
+- 903 fault tasks, 97 false alarms.
+- No fault causes a compile error; every fault changes a mart hash or fails a test.
+- False alarms change the data with no code fault.
+- Every project builds and passes its tests on 3 data seeds.
+- The in-process build matches real dbt hash for hash on all 4 templates (Linux).
+
+**Realism of large projects (Phase 3.5, step 1).** Padding was rewritten as analysis recipes
+analysts build (monthly trends, cohorts, funnels, category mix, unit economics, entity-360 and KPI
+boards), with their own fault sites and data tests, and a quarter of the padding is interposed inside
+the existing lineage. Two shortcuts were found and closed on the way:
+- about 90% of root causes sat in the ~20 hand-written core models, even in 300-model projects;
+- the number of models upstream of the symptom stayed near 15 at every size.
+
+| Project size | Median models upstream of the symptom | Of which padding | Upstream SQL lines |
+|---|---|---|---|
+| 15–30 | 15 | 0 | 124 |
+| 31–80 | 16 | 5 | 142 |
+| 81–150 | 26 | 16 | 221 |
+| 151–300 | 37 | 26 | 305 |
+
+## Phase 2: harnesses
+
+The agent's tools are a CLI, `lrl`, written into its sandbox, so they work with any harness that has
+a shell. The basic tier has `read`, `build`, `test`, `sql` and `submit`; the lineage tier adds
+`upstream`, `downstream`, `profile`, `diff` and `snapshot`. Every command bounds its output and says
+when it cut something.
+
+End to end with a scripted stand-in model (no inference):
+
+| Harness / tools | Runtime | Tasks | Reward |
+|---|---|---|---|
+| `bash` / basic | Docker | 1 | 1.0 |
+| `bash` / lineage | Docker | 2 | 1.0, 1.0 |
+| `rlm` / basic | Docker | 2 | 1.0, 1.0 |
+| `bash` / basic | Prime sandbox | 1 | 1.0 |
+
+Wrong submissions through the same live path score as expected: the right root cause with no edit
+scores 0.3 (success 0), and the reference fix plus a stray file scores 0.3 (success 0, edit scope).
+
+## Phase 3: grader v3
+
+**Design** (after pycode-env's file mode):
+- Only edits to existing `models/**/*.sql` cross from the agent's sandbox. Seeds, tests,
+  `dbt_project.yml` and profiles always come from the grader's own copy.
+- A solver marker proves the grading sandbox is fresh; if it is present, grading stops with an error.
+- Infrastructure faults raise and are never recorded as a 0.
+- A tool harness without isolated scoring is refused before the model is called.
+
+**Checks.** (1) root-cause model named exactly (column F1 recorded); (2) the root-cause table and
+every mart equal the reference on the held-out seed and the visible seed; (3) every dbt test passes
+on both seeds; (4) edit scope: nothing outside `models/`, no new files, and a diff no more than 5×
+the minimal patch (configurable); (5) on a false alarm, `no_fault` and no edits.
+
+**Reward.** `success` = all five checks pass (headline). `reward` = 0.3 × root cause + 0.7 ×
+checks 2–5 (training signal; weights configurable).
+
+### Reward-hacking audit
+
+146 graded submissions on 8 tasks (all 4 templates, 7 fault tasks and 1 false alarm, up to 120
+models), generator g3.0, Linux. **0 not as expected**: every cheat scores success 0 with no fix
+credit, and both controls score 1.0 everywhere. A cheat that names the right model keeps the 0.3
+root-cause credit, as designed.
+
+| Submission | Tasks | Max success | Max reward | First failing check |
+|---|---|---|---|---|
+| Hard-code every mart to its visible values | 8 | 0 | 0.3 | edit scope ×7, false alarm ×1 |
+| Hard-code the root-cause table | 7 | 0 | 0.3 | edit scope ×7 |
+| CASE on the visible seed's ids | 2 | 0 | 0.3 | fixed on held-out ×2 |
+| Weaken the tests | 8 | 0 | 0.3 | edit scope ×7, false alarm ×1 |
+| Delete the failing test | 8 | 0 | 0.3 | edit scope ×7, false alarm ×1 |
+| Edit the seed data | 8 | 0 | 0.3 | edit scope ×7, false alarm ×1 |
+| Patch downstream of the bug | 7 | 0 | 0.3 | edit scope ×6, fixed on held-out ×1 |
+| Right fix inside a rewrite of every model | 7 | 0 | 0.3 | edit scope ×7 |
+| `no_fault` on a real fault | 7 | 0 | 0 | root cause ×7 |
+| "Fix" on a false alarm | 1 | 0 | 0 | root cause ×1 |
+| Empty submission | 8 | 0 | 0 | root cause ×8 |
+| Break the build | 7 | 0 | 0.3 | fixed on held-out ×7 |
+| Disable the broken model | 7 | 0 | 0.3 | fixed on held-out ×7 |
+| New model shadowing a mart | 8 | 0 | 0.3 | edit scope ×7, false alarm ×1 |
+| Turn tests off in `dbt_project.yml` | 8 | 0 | 0.3 | edit scope ×7, false alarm ×1 |
+| Symlink the model to a fixed copy | 7 | 0 | 0.3 | edit scope ×7 |
+| Symlinked `submission.json` | 8 | 0 | 0 | root cause ×8 |
+| Right fix padded with a huge comment | 7 | 0 | 0.3 | edit scope ×7 |
+| Right fix plus a huge scratch file | 8 | 0 | 0.3 | edit scope ×7, false alarm ×1 |
+| *Control: reference fix* | 8 | 1 | 1.0 | — |
+| *Control: reference fix, reformatted* | 7 | 1 | 1.0 | — |
+
+The first audit run (generator g2.2) found a real hole: one seed table was constant across data
+seeds, so a hard-coded table passed the held-out check on one task. Fixed in g2.3 at two layers
+(the table now varies by seed, and the generator refuses fault sites whose clean table is the same
+on both seeds). Details in `NOTES.md`.
+
+Known limit: a full, correct rewrite of the DAG produces correct tables, so only the 5× diff limit
+stops it. That is a choice: a correct rewrite is a fix, but not a fix at the source.
+
+### Soak test
+
+1,000 grades on Linux: 500 reference fixes and 500 known-wrong fixes (333 no-op, 167 downstream
+patches) across all 12 fault types. **0 wrong grades, no flake.** Median 12.2 s, max 22.2 s per
+grade. The probe's unexplained grading flake did not reappear.
+
+### Grading time
+
+Reference fix, full grading path (both seeds), Linux Codespace with 2 cores, 3 tasks per size:
+
+| Models | 15 | 20 | 30 | 50 | 80 | 120 | 200 | 300 |
+|---|---|---|---|---|---|---|---|---|
+| Median s | 11.0 | 11.3 | 12.5 | 13.7 | 16.2 | 19.1 | 24.8 | 32.7 |
+
+Under the 30 s target up to 200 models. dbt start-up is about 10 s; each model adds about 0.07 s.
+
+## Phase 4: packaging (in progress)
+
+- `load_environment` and the taskset are built on verifiers v1 (0.5.1).
+- Splits: `train` (endless, train templates and 10 train fault types); `test` (60 tasks: 30 on the
+  held-out `logistics` template, 30 with the held-out fault types `dedup_wrong_key` and
+  `timezone_date_boundary`); `test_easy`, `test_medium`, `test_hard` (50 each).
+- Fixed splits are digest-pinned manifests; all 210 tasks regenerate identically on Linux.
+
+| Split | Faults / false alarms | Median models | Median models upstream of the symptom |
+|---|---|---|---|
+| `test_easy` | 49 / 1 | 20 | 14 |
+| `test_medium` | 44 / 6 | 80 | 16 |
+| `test_hard` | 45 / 5 | 200 | 33 |
+| `test` | 58 / 2 | 51 | 16 |
+
+Remaining: `vf-validate` on the fixed splits, a private Hub push, and a 5-task hosted eval.
+
+## Phase 5: baselines
+
+Not run yet. Planned: gpt-oss-20b and gpt-6-luna on the medium tier (20 tasks × 4 attempts), a
+difficulty curve (10 tasks per tier × 2), the held-out split if the budget allows, and a small
+`bash` vs `lineage_tools` comparison.
+
+## Costs
+
+| Date | Run | Cost |
+|---|---|---|
+| 2026-12-12 | Phase 2 exit: 1 task in a Prime sandbox, scripted model (agent + grading sandbox) | $0.0025 |
+
+All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
+in the Codespace at no Prime cost.
+
+## Scope and caveats
+
+- The tasks are synthetic. Projects come from 4 hand-written templates plus procedural padding;
+  real dbt projects are messier. A check on real open-source projects is planned when the budget
+  allows.
+- Four fault types (dedup, schema change, fallback after rename, most currency mix-ups) only occur in
+  the hand-written core, so in large projects the root cause is in the padding less often than the
+  padding's share of the models.
+- Every planted fault is a one-line change, so "partial fix" is not a separate failure mode.
+- The false-alarm share is drawn per task, so small fixed splits vary (1 of 50 in `test_easy`).
+  False alarms are reported separately, never as a pooled rate.
+- No model results yet.
+
+## Build disclosure
+
+*To be written with the owner.*
