@@ -171,6 +171,68 @@ about $0.0025 per task.
 The wallet holds $0.76, so the full Phase 5 plan needs about $10–20 more. With the current wallet,
 only the luna smoke test and a few single 20b runs fit.
 
+## Revision (2026-12-12): related work, pre-baked image, evidence paths, real projects
+
+Proposed after reviewing related work. Not yet approved by the owner.
+
+### What the research found
+
+| Source | What it is | What it means for LineageRL |
+|---|---|---|
+| **DataTrace** (arXiv 2611.18926, KDD 2027 D&B; UCLA and HKUST(GZ)) | Root-cause localization on DuckDB and dbt-style pipelines with injected faults. 83 runnable environments, about half adapted from Spider2 and BIRD-CRITIC; 18 real OSS dbt projects and 10 mined incidents. The frozen leaderboard is 64 tasks × 2 repeats. Tools include `trace_lineage`. Headline metric is RC@1^g: the right answer **and** evidence recall ≥ 0.5 over the lineage path from symptom to fault. Seven proprietary models average 48% RC@1, and 18% of their correct answers are unsupported by evidence. In-loop GRPO on a 30B MoE raised RC@1 from 0.29 to 0.37 and cut the unsupported rate from 0.16 to 0.05. | **The core idea is published.** Cite it and don't claim novelty for symptom-to-root-cause on dbt. A correction to the earlier summary: DataTrace *does* have a repair check (repaired outputs match the reference and tests pass), but it does not rank by it. Code is on an anonymous review host, and no code or data licence could be verified. |
+| **pipeline-triage-bench** (GitHub, MIT, 0 stars) | 33 incidents on a simulated DuckDB/dbt platform, scored on the decision (rerun, backfill, fix, escalate or leave alone), root cause, end state and restraint | Restraint is close to our false alarms. Cite it. |
+| **Spider 2.0-DBT** (xlang-ai/Spider2, MIT) | 68 dbt *build* tasks on DuckDB, made from Fivetran dbt packages (Apache-2.0) | Not root-cause analysis, so no score calibration. It is a source of **real projects with DuckDB data**. |
+| **ELT-Bench** / **ELT-Bench-Verified** (arXiv 2504.04808 / 2603.29399) | 100 Airbyte, dbt and Snowflake pipelines. Verified found benchmark-attributable errors in 82.7% of the 81 failed tasks it audited, most of them evaluation scripts too strict about equivalent representations. Fixing them raised the agents' score from 22.7% to 32.5%. | Our grader compares against reference SQL, not hand-written answers, but strict hashing can still reject a **correct but differently written fix**. That needs its own audit (R3). |
+| **Prime Hub** (`prime env list --search` dbt, lineage, duckdb, pipeline) | One dbt environment (`diicell/dbt-trivial`, which generates models) and nothing on lineage or root cause | The Hub gap is real. |
+| **Prime Images** (docs.primeintellect.ai/sandboxes/images) | Images are built in the cloud with `prime images push name:tag`, private by default, can be published, and are referenced as `prime/<user>/<image>:<tag>`. Storage costs $0.10 per GiB-month. The first boot of a new image can sit in PENDING for minutes. `TaskData.image` sets the image per task. Sandboxes can be fully offline (`network.allow = []`). | Pre-baking fits: every sandbox (agent and grader) currently pip-installs dbt; agent setup (install, project, prebuild) took 45 s on Prime and 58 s in Docker. **Not documented:** whether hosted evals and hosted RL can pull a private image. Publishing it avoids the question, since it holds no answers. |
+
+### Where LineageRL still differs
+
+What still sets LineageRL apart is stated against DataTrace:
+1. **Fix-at-source is the headline metric, and it is checked on a held-out data seed.** Hard-coding fails. DataTrace ranks by localization.
+2. **The generator is procedural with settable difficulty:** an endless `train` split, projects from 15 to 300 models, and a search space that grows with size. DataTrace has a fixed 83-environment library.
+3. **False alarms** (no fault, edit nothing).
+4. **Hardened grading:** a 19-cheat audit and a 1,000-grade soak test.
+5. **verifiers v1 on the Prime Hub,** aimed at training small models.
+
+### Changes to the plan
+
+- **R1. Pre-baked sandbox image (Phase 4, before the Hub push).**
+  - A `Dockerfile` in the repo bakes the pinned dbt, duckdb and sqlglot into `/opt/lrl/venv`, plus `lrl` and the grader script. Each task's project is still written in `setup` (small files), so there is one image, not one per task.
+  - Then:
+    1. Build and test it locally in Docker (free).
+    2. `prime images push`, then publish the image.
+    3. Point `TaskData.image` at it and set **both sandboxes fully offline**.
+  - Keep the pip path as a fallback (`image_mode = "baked" | "install"`).
+  - Measure setup time before and after.
+  - Cost: under $0.10 a month of storage. Ask before pushing.
+- **R2. Evidence-path diagnostics, after DataTrace (free).**
+  - The gold witness is the lineage path(s) from the symptom model to the root cause; the answer key already has the lineage.
+  - "Inspected" means the models the agent read or queried. It is parsed **on the evaluator from the trace's tool calls**, never from a file the agent can write.
+  - Report evidence recall, RC@1^g and the unsupported-correct rate as **diagnostics only**: they are not in `reward`, because an agent can game them and one witness path under-credits other valid investigations.
+- **R3. An equivalent-fix audit (free; the lesson from ELT-Bench-Verified).**
+  - For each fault type, write 2–3 correct fixes that differ from the reference: reordered predicates, `coalesce` vs `case when … is null`, `ifnull`, a different but equivalent cast, a rewritten join condition, and similar.
+  - Every one must score 1.0. Any that fails is a grader false negative, and the canonicalisation must be fixed or the limit documented.
+  - When model results arrive, hand-review every failure that built and named the right root cause.
+- **R4. A real-project split, `test_real`** (was Phase 3.5 step 3; the build is free).
+  - Take 2–3 Fivetran dbt packages (Apache-2.0) with the DuckDB data that Spider2-DBT ships (MIT).
+  - It needs:
+    - a **sqlglot-based fault injector** for arbitrary SQL, with operators for wrong join key, off-by-one filter, dropped coalesce, truncating cast, `count(distinct)` → `count`, reversed CASE branch and wrong grain;
+    - faulty columns derived from clean and faulty builds, as now;
+    - detectability and no-compile-error checks, as now;
+    - a **held-out data seed made by an entity-disjoint split** of the source rows, keyed by a hash of the top entity id, so hard-coding still fails.
+  - It is evaluation only, never training. Caveat: the packages are public and probably in pretraining data, but the planted faults are new.
+- **R5. Positioning in README and REPORT:** a related-work section citing DataTrace, pipeline-triage-bench, Spider 2.0-DBT, ELT-Bench and ELT-Bench-Verified, with the differentiators above.
+- **Deferred: porting a DataTrace slice.** Its code and data licence could not be verified, and its tasks grade localization rather than repair. Revisit if a licence appears.
+
+### Order from here
+
+1. R5 positioning, R3 equivalent-fix audit, R2 evidence diagnostics (all free).
+2. R1 pre-baked image: local build and test (free), then push (ask).
+3. Phase 4 Hub push and a 5-task hosted smoke test with gpt-6-luna (about $0.05–0.10; ask). It also checks that hosted runs can pull the image.
+4. R4 real-project split (free to build; the model runs belong to Phase 5).
+5. Phase 5 baselines, sized to whatever budget the owner adds. With 20b at about $0.05–0.10 a run, the brief's medium-tier run alone is $4–8.
+
 ## Settled with the owner (2026-12-11)
 1. **Repo and Codespace.** Development Linux work uses the private repo `itsroshanharry/lineage-rl`
    and a Codespace on it.

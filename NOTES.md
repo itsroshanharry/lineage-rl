@@ -2,6 +2,13 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-12: `vf-validate` on the fixed splits: PASS
+
+`vf-validate lineage-rl --taskset.split <split> -n 3 --runtime.type docker` in the Codespace, on
+`test_easy` and `test` (the latter includes held-out template and fault-type tasks). Valid rate
+1.0 on both: the reference fix scores 1.0 and a no-op scores 0 on all 3 tasks of each split, with
+0 errors, 0 timeouts and 0 invalid results.
+
 ## 2026-12-12: Linux checks on generator g3.0: manifests, logistics parity, audit: PASS
 
 All run in the Codespace at commit 9e435ff:
