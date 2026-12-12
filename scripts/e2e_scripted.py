@@ -30,6 +30,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--out", default="outputs/e2e")
+    ap.add_argument("--mode", default="gold", choices=["gold", "nofix", "tamper"],
+                    help="what the scripted model does; nofix and tamper must score success 0 and reward 0.3")
     ap.add_argument("--extra", nargs="*", default=[])
     a = ap.parse_args()
 
@@ -40,10 +42,11 @@ def main() -> int:
     answers = []
     for i, task in zip(range(a.n), ts.load()):
         t = _generated(task.data.task_seed, json.dumps(task.data.settings, sort_keys=True))
-        answers.append({"id": task.data.id, "symptom": t["symptom"], "answer": task.data.answer, "tools": a.tools})
+        answers.append({"id": task.data.id, "symptom": t["symptom"], "answer": task.data.answer, "tools": a.tools,
+                        "mode": a.mode})
         print(f"task {task.data.id}: {task.data.answer['verdict']} {task.data.answer.get('fault_type')} "
               f"rc={task.data.answer['root_cause_model']} models={task.data.meta['n_models']}", flush=True)
-    out = ROOT / a.out / f"{a.harness}-{a.tools}-{a.runtime}-{time.strftime('%Y%m%dT%H%M%S')}"
+    out = ROOT / a.out / f"{a.harness}-{a.tools}-{a.runtime}-{a.mode}-{time.strftime('%Y%m%dT%H%M%S')}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "answers.json").write_text(json.dumps(answers))
     server = subprocess.Popen([sys.executable, str(ROOT / "scripts/scripted_model.py"), "--answers",
@@ -63,6 +66,7 @@ def main() -> int:
         print(f"vf-run exit {res.returncode} after {time.time() - t0:.0f} s", flush=True)
     finally:
         server.terminate()
+    task_verdicts = {x["id"]: x["answer"]["verdict"] for x in answers}
     traces = list(out.rglob("traces.jsonl"))
     ok = res.returncode == 0 and bool(traces)
     for tp in traces:
@@ -81,7 +85,10 @@ def main() -> int:
                               "stop_condition": tr.get("stop_condition"), "turns": info.get("turns_used"),
                               "graded_source": info.get("graded_source"), "timing": tr.get("timing")},
                              indent=1, default=str))
-            ok = ok and not tr.get("errors") and g.get("success") == 1.0
+            fault = task_verdicts.get((tr.get("task") or {}).get("data", {}).get("id")) == "fault"
+            # nofix on a false alarm is the right answer; otherwise only the root cause (0.3) is earned
+            want = (1.0, 1.0) if a.mode == "gold" or (a.mode == "nofix" and not fault) else (0.0, 0.3)
+            ok = ok and not tr.get("errors") and (g.get("success"), g.get("reward")) == want
     print("E2E", "PASS" if ok else "FAIL", out)
     return 0 if ok else 1
 

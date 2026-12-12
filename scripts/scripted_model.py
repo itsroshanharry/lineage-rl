@@ -44,7 +44,8 @@ def steps(entry: dict) -> list[str]:
                     f"'{a['symptom_model']}' order by ordinal_position desc limit 1\" | tail -1 | tr -d ' ') --depth 2")
     else:
         cmds.append(f"lrl sql \"select count(*) as n from {target}\" && lrl test | head -15")
-    if a["verdict"] == "fault":
+    mode = entry.get("mode", "gold")  # gold | nofix (no edit) | tamper (gold plus a new file in the project)
+    if a["verdict"] == "fault" and mode != "nofix":
         p = a["patch"]
         cmds.append("python3 - <<'PYEOF'\nimport json, pathlib\n"
                     f"p = pathlib.Path({json.dumps(p['path'])})\n"
@@ -52,6 +53,9 @@ def steps(entry: dict) -> list[str]:
                     "s = p.read_text()\nassert s.count(old) == 1, 'context not unique'\n"
                     "p.write_text(s.replace(old, new))\nprint('patched', p)\nPYEOF")
         cmds.append("lrl build && lrl test")
+    if mode == "tamper":
+        cmds.append("echo 'select 1 as x' > models/zz_scratch.sql")
+    if a["verdict"] == "fault":
         cols = ",".join(a["faulty_columns"]) or "x"
         cmds.append(f"lrl submit --verdict fault --model {a['root_cause_model']} --columns {cols}")
     else:
