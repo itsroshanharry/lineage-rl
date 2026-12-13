@@ -2,6 +2,24 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Sampling settings audit (rules carried over from pycode-env)
+
+I checked the raw traces of the three leaderboard runs.
+- **What reached the model:** `{"max_tokens": 8192, "temperature": 1.0}` in every call.
+  - `reasoning_effort` was never set, so reasoning models ran at their provider default
+    (gpt-oss-20b at its default effort).
+  - Decision: from now on set it explicitly in `-S` and record it.
+  - The three runs so far stay labelled "provider default effort".
+- **Truncation by `max_tokens`:**
+  - luna 0 of 832 calls, gpt-oss-20b 0 of 2,107, gemini-flash-lite 2 of 1,657 (`finish_reason`
+    "length").
+  - Gemini also had 13 calls with no `finish_reason`: its 2 provider errors and the streams
+    around them.
+  - The truncation rate is about 0; 8192 per reply is enough here.
+- **Turn cap:** max_turns ended 21 of 80 gpt-oss-20b attempts and 10 of 78 Gemini attempts. In
+  this multi-turn environment the turn cap is the binding limit, not `max_tokens`.
+- **Concurrency:** -c 10 so far. Use -c 8 from now on (the pycode-env rule).
+
 ## 2026-12-13: Phase 5, gemini-2.5-flash-lite on `test_medium`, 20 tasks × 4 attempts (harness v2)
 
 **Run.** Hosted eval `ycchh4cxattfewjv2nmy9orw` (Hub 0.0.5, submit tool), the same 20 tasks and
