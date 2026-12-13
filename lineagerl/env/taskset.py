@@ -372,12 +372,12 @@ class LineageTask(vf.Task[LineageData, LineageState, LineageTaskConfig]):
         """The reference patch, graded through the full isolated path, must score 1.0."""
         a = self.data.answer
         if a["verdict"] == "fault":
-            p = a["patch"]
-            path = f"{PROJECT}/{p['path']}"
-            text = (await runtime.read(path, 1_000_000)).decode()
-            if text.count(p["faulty_context"]) != 1:
+            patches = G.reference_patches(a)
+            path = f"{PROJECT}/{patches[0]['path']}"
+            fixed = G.apply_patches((await runtime.read(path, 1_000_000)).decode(), patches)
+            if fixed is None:
                 return False
-            await runtime.write(path, text.replace(p["faulty_context"], p["fixed_context"]).encode())
+            await runtime.write(path, fixed.encode())
             sub = {"verdict": "fault", "root_cause_model": a["root_cause_model"], "root_cause_columns": a["faulty_columns"]}
         else:
             sub = {"verdict": "no_fault", "root_cause_model": None, "root_cause_columns": []}

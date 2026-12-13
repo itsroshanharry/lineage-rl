@@ -45,6 +45,10 @@ class Settings:
     n_suspects: int = 0                # harmless touches of money columns in branches
     symptom_style: str = "wrong_value"
     false_alarm: bool = False
+    # v2 options (NOTES.md, 2026-12-13). The defaults leave every v1 task byte-identical.
+    n_faults: int = 1                  # 2 = compound: two faults in the root-cause model, both needed
+    misleading: bool = False           # git log blames an innocent model on the path; culprit omitted
+    false_alarm_style: str = "vague_report"  # or "wrong_value": a precise report of a real data change
 
 
 class NoValidFault(Exception):
@@ -215,8 +219,9 @@ def _generate(task_seed: int, s: Settings, attempt: int) -> dict:
         con_base = ex.build(spec, _csvs(tpl, tpl.make_data(random.Random(visible_seed))))
         changed = [m for m in marts if ex.table_hash(con_base, m) != ex.table_hash(con_vis, m)]
         symptom, sym_model = None, None
+        fa_fn = _wrong_value if s.false_alarm_style == "wrong_value" else _vague
         for m in rng.sample(changed, len(changed)):
-            symptom = _vague(con_base, m, con_vis, m, spec.models[m], rng)
+            symptom = fa_fn(con_base, m, con_vis, m, spec.models[m], rng)
             if symptom:
                 sym_model = m
                 break
@@ -225,18 +230,25 @@ def _generate(task_seed: int, s: Settings, attempt: int) -> dict:
         files = render_files(spec, vis_csv)
         answer = dict(verdict="no_fault", root_cause_model=None, faulty_columns=[], fault_type=None, patch=None,
                       minimal_patch_lines=0, changed_marts=changed, failing_tests=[], depth=None, shift=shift,
-                      symptom_model=sym_model, symptom_style_used="vague_report", suspects=[])
+                      symptom_model=sym_model, symptom_style_used=s.false_alarm_style, suspects=[])
         culprit = None
     else:
         answer, symptom, bad_sql = _plant(spec, s, rng, con_vis, con_held, marts, test_models)
-        files = render_files(spec, vis_csv, {answer["root_cause_model"]: bad_sql})
         culprit = dict(model=answer["root_cause_model"], col=(answer["faulty_columns"] or ["x"])[0])
+        if s.misleading:
+            answer["red_herring"] = _red_herring(spec, answer, test_models, rng)
+        files = render_files(spec, vis_csv, {answer["root_cause_model"]: bad_sql})
 
     # Phase 1 exit criterion: the final clean project also builds and passes its tests on a third seed.
     third_seed = rng.randrange(2**31)
     if ex.run_tests(spec, ex.build(spec, _csvs(tpl, tpl.make_data(random.Random(third_seed))))):
         raise NoValidFault("clean project fails its tests on the third data seed")
-    if s.n_distractors:
+    if s.misleading and not s.false_alarm:
+        # the culprit commit is left out; the newest entry blames the red herring
+        log, included = git_log(spec, rng, max(1, s.n_distractors - len(edits)), None, herring=answer["red_herring"])
+        files["git_log.txt"] = log
+        answer["git_log_has_culprit"] = included
+    elif s.n_distractors:
         log, included = git_log(spec, rng, max(1, s.n_distractors - len(edits)), culprit)
         files["git_log.txt"] = log
         answer["git_log_has_culprit"] = included
@@ -261,6 +273,8 @@ def _generate(task_seed: int, s: Settings, attempt: int) -> dict:
 def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
     """Choose a fault site (honouring fault_type and fault_depth), verify it, write the symptom."""
     sites = [(n, st) for n, m in spec.models.items() for st in m.sites if s.fault_type in (None, st.fault_type)]
+    if s.n_faults == 2:  # compound: the root-cause model needs a second, separate site
+        sites = [(n, st) for n, st in sites if _partners(spec.models[n], st)]
     if not sites:
         raise NoValidFault(f"no site for {s.fault_type}")
     dists = {n: _dist_from(spec, n) for n in {n for n, _ in sites}}
@@ -283,6 +297,12 @@ def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
         if ex.table_hash(con_vis, name) == ex.table_hash(con_held, name):
             continue  # same clean table on both seeds: the held-out check could not catch a hard-coded table
         bad_sql = m.sql.replace(st.old, st.new)
+        second = None
+        if s.n_faults == 2:
+            found = _second_fault(spec, m, st, bad_sql, con_vis, con_held, rng)
+            if found is None:
+                continue
+            second, bad_sql = found
         try:
             rel_v = ex.build_variant(con_vis, spec, {name: bad_sql}, "f")
             rel_h = ex.build_variant(con_held, spec, {name: bad_sql}, "f")
@@ -340,6 +360,13 @@ def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
                     minimal_patch_lines=_diff_size(bad_sql, m.sql), changed_marts=changed, failing_tests=failing,
                     depth=depth, symptom_model=where, symptom_style_used=style,
                     suspects=_suspects(spec, name, where))
+        if second is not None:
+            # Applied in order, these restore the clean SQL: the second fault first, then the first.
+            one = m.sql.replace(st.old, st.new)
+            outer = dict(path=m.path, faulty=second.new, fixed=second.old,
+                         **dict(zip(("faulty_context", "fixed_context"), patch_context(one, second.old, second.new))))
+            cand["patches"] = [outer, cand["patch"]]
+            cand["second_fault_type"], cand["second_fault_note"] = second.fault_type, second.note
         # score: requested style honoured, depth within one layer, the drawn region, then exact depth
         dd = abs(depth - s.fault_depth) if s.fault_depth else 0
         score = (style != s.symptom_style, 0 if dd <= DEPTH_SLACK else dd, region_miss[name], dd)
@@ -350,6 +377,66 @@ def _plant(spec, s: Settings, rng, con_vis, con_held, marts, test_models):
     if best:
         return best[1]
     raise NoValidFault(f"no detectable site for {s.fault_type}")
+
+
+def _partners(m, st) -> list:
+    """Other sites of the same model whose text is separate from `st`'s, so both can be planted."""
+    return [p for p in m.sites if p is not st and p.old != st.old and p.old not in st.old and st.old not in p.old
+            and m.sql.count(p.old) == 1 and m.sql.replace(st.old, st.new).count(p.old) == 1
+            and p.new not in st.old and st.new not in p.old]
+
+
+def _second_fault(spec, m, st, bad_sql, con_vis, con_held, rng):
+    """A second site in the root-cause model such that EACH fault alone changes the model's table on both
+    data seeds (so fixing one of them is never enough). Returns (site, sql with both faults) or None."""
+    alone1 = _changes_table(spec, m.name, bad_sql, con_vis, con_held)
+    if not alone1:
+        return None
+    partners = _partners(m, st)
+    rng.shuffle(partners)
+    for p in partners[:6]:
+        if not _changes_table(spec, m.name, m.sql.replace(p.old, p.new), con_vis, con_held):
+            continue
+        both = bad_sql.replace(p.old, p.new)
+        if both.replace(p.new, p.old, 1) != bad_sql:
+            continue
+        return p, both
+    return None
+
+
+def _changes_table(spec, name: str, sql: str, con_vis, con_held) -> bool:
+    try:
+        rv = ex.build_variant(con_vis, spec, {name: sql}, "g")
+        rh = ex.build_variant(con_held, spec, {name: sql}, "g")
+    except ex.BuildError:
+        return False
+    return (ex.table_hash(con_vis, rv[name]) != ex.table_hash(con_vis, name)
+            and ex.table_hash(con_held, rh[name]) != ex.table_hash(con_held, name))
+
+
+HERRING_TODO = "-- TODO(data-eng): {col} numbers looked wrong after last week's change here; needs a second look"
+
+
+def _red_herring(spec, answer: dict, test_models: dict, rng) -> dict:
+    """An innocent model that feeds the symptom, to be blamed by the git log and a TODO comment (a comment
+    changes no table). First choice: a suspect on the path from the root cause to the symptom; then any
+    model on that path; then any other upstream model of the symptom."""
+    rc, sym = answer["root_cause_model"], answer["symptom_model"]
+    targets = [sym] if sym in spec.models else list(test_models.get(sym, []))
+    feeds = [n for n in spec.models if n != rc and spec.models[n].layer != "marts"
+             and any(t in _dist_from(spec, n) for t in targets)]
+    down = _dist_from(spec, rc)
+    path = [n for n in feeds if n in down]
+    pool = [n for n in answer["suspects"] if n in path] or path or feeds
+    if not pool:
+        raise NoValidFault("no innocent model between the root cause and the symptom for a red herring")
+    name = rng.choice(sorted(pool))
+    m = spec.models[name]
+    names = m.colnames
+    col = next((c for c in answer["faulty_columns"] if c in names), None) or \
+        next((c.name for c in m.cols if c.role == "money"), None) or rng.choice(names)
+    m.sql = HERRING_TODO.format(col=col) + "\n" + m.sql
+    return dict(model=name, col=col)
 
 
 def _suspects(spec, rc: str, symptom_model: str) -> list[str]:

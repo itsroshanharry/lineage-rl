@@ -321,6 +321,36 @@ Paired difference (20b − luna) on the same 18 tasks: −0.69 [−0.81, −0.58
 - Other failures: 17 attempts hit the turn cap without submitting, and 11 named the wrong model.
 - It never answered a false alarm correctly.
 
+## Harder v2 tier: `test_v2` (built and validated, no baselines yet)
+
+Designed before any task was built (decision log, 2026-12-13), after qwen4-35b-a3b scored the same on
+medium and hard. Three generator options, off by default, so every v1 task is unchanged:
+- **Compound fault:** two faults in the root-cause model; each alone changes its table on both seeds.
+- **Misleading evidence:** the git log omits the culprit and its newest entry blames an innocent
+  model that feeds the symptom (a suspect on the path when there is one), which also gets a TODO.
+- **Precise false alarm:** a real data change reported as an exact wrong value.
+
+| | Tasks |
+|---|---|
+| One fault | 17 (8 with misleading evidence) |
+| Two faults (compound) | 17 (9 with misleading evidence) |
+| False alarms | 16 (7 precise, 9 vague) |
+
+Medium-size projects (50–80 models). 5 candidates were skipped and recorded in the manifest: compound
+faults need a second fault site in the same model, which some fault types do not have there
+(`fanout_double_count` 2, `unit_currency_mixup` 2, `wrong_fallback_after_rename` 1), so those types
+are under-represented among compound tasks.
+
+**Validation, no model involved (Linux, real dbt):**
+- All four v1 manifests regenerate byte-identical (210 tasks), and the v2 manifest built on
+  Windows regenerates identically on Linux.
+- Reference fix 1.0 on all 50 tasks; a no-op scores 0 on all 34 fault tasks and 1.0 on all 16 false
+  alarms (`audits/results_v2/gold_noop_test_v2.json`).
+- Reward-hacking audit on 10 v2 tasks (the first 8 in the manifest plus one precise and one vague
+  false alarm): 184 graded submissions (166 cheats, 18 controls), 0 not as expected. This includes two new audits that fix
+  only one of the two compound faults; both score 0 fix credit on every compound task
+  (`audits/results_v2/`).
+
 ## Costs
 
 | Date | Run | Cost |

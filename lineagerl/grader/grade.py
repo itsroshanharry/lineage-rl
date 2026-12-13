@@ -29,6 +29,20 @@ MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 GRADING_SEEDS = ("visible", "heldout")
 
 
+def reference_patches(answer: dict) -> list[dict]:
+    """The reference fix as patches to apply in order (two for a v2 compound fault, else one)."""
+    return answer.get("patches") or ([answer["patch"]] if answer.get("patch") else [])
+
+
+def apply_patches(text: str, patches: list[dict]) -> str | None:
+    """Apply the reference patches to one file's text; None if a context is not found exactly once."""
+    for p in patches:
+        if text.count(p["faulty_context"]) != 1:
+            return None
+        text = text.replace(p["faulty_context"], p["fixed_context"])
+    return text
+
+
 @dataclass
 class GradeConfig:
     weight_root_cause: float = 0.3

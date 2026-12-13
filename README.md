@@ -70,9 +70,28 @@ before the model is called.
 | `test_medium` | 50 | 50–80 models, fault 2–4 layers up |
 | `test_hard` | 50 | 150–300 models, fault 4–6 layers up |
 | `test` | 60 | Generalisation: 30 on the held-out `logistics` template, 30 with the held-out fault types (dedup on the wrong key, timezone/date boundary) |
+| `test_v2` | 50 | **Harder in kind, not size. No baselines yet** (see below) |
 
 Fixed splits are pinned manifests: every task is regenerated from its seed and settings and checked
 against a stored digest, so a generator change fails loudly instead of silently changing the test set.
+
+### Harder v2 tier: `test_v2` (no baselines yet, results welcome)
+
+On the v1 tiers, bigger projects did not make the task harder for a model that traces with SQL
+(qwen4-35b-a3b: 0.85 on medium, 0.83 on hard). `test_v2` keeps projects at medium size and changes
+the kind of problem instead:
+- **Compound faults:** two bugs in the root-cause model. Each alone already changes its table, so
+  fixing the first one found is not enough.
+- **Misleading evidence:** the pasted git log leaves out the real culprit, and its newest entry
+  blames an innocent model on the path to the symptom, which also carries a worried TODO comment.
+- **Precise false alarms:** some reports of a real data change read exactly like a fault ("shows X;
+  the finance team is confident the correct value is Y"). In v1 every false alarm was a vague report.
+
+It has 50 tasks: 17 with one fault, 17 with two, 17 of the 34 with misleading evidence, and 16 false
+alarms. It was validated with no model: the reference fix scores 1.0 and a no-op 0 on every task, and
+the reward-hacking audits on 10 v2 tasks (166 cheat submissions, including two new audits that fix only one of the two bugs) earn no fix credit. It is not on
+the leaderboard and nothing is claimed about how hard it is. The design was written down before any
+task was built (decision log, 2026-12-13).
 
 ### Settings
 
@@ -182,7 +201,7 @@ root-cause model's own table too.
   projects are messier.
 - In large projects the root cause sits in the padding less often than the padding's share of the
   models, because 4 fault types only exist in the hand-written core.
-- Every planted fault is a single-line change.
+- Every v1 fault is a single-line change; v2 compound faults are two.
 - A complete, correct rewrite of the project is stopped only by the diff-size limit.
 - The agent can read the verifiers framework's own relay script under `/tmp`. It holds nothing about
   the task, but it is framework code in view of the agent.

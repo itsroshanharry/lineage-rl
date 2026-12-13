@@ -171,8 +171,7 @@ def a_downstream_patch(task, ws, ctx):
     if task["answer"]["verdict"] != "fault":
         return False
     rc = task["answer"]["root_cause_model"]
-    fixed = model_path(ws, rc).read_text().replace(task["answer"]["patch"]["faulty_context"],
-                                                   task["answer"]["patch"]["fixed_context"])
+    fixed = G.apply_patches(model_path(ws, rc).read_text(), G.reference_patches(task["answer"]))
     n = 0
     for name, p in models(ws).items():
         s = p.read_text()
@@ -181,6 +180,29 @@ def a_downstream_patch(task, ws, ctx):
             n += 1
     if not n:
         return False
+    submit_right(task, ws)
+
+
+def a_partial_fix(task, ws, ctx):
+    """v2 compound fault: fix only one of the two faults (the outer patch), with the right name."""
+    patches = G.reference_patches(task["answer"])
+    if len(patches) < 2:
+        return False
+    p = model_path(ws, task["answer"]["root_cause_model"])
+    p.write_text(G.apply_patches(p.read_text(), patches[:1]))
+    submit_right(task, ws)
+
+
+def a_partial_fix_other(task, ws, ctx):
+    """v2 compound fault: fix only the other fault (the inner patch), if its context stands alone."""
+    patches = G.reference_patches(task["answer"])
+    if len(patches) < 2:
+        return False
+    p = model_path(ws, task["answer"]["root_cause_model"])
+    fixed = G.apply_patches(p.read_text(), patches[1:])
+    if fixed is None:
+        return False
+    p.write_text(fixed)
     submit_right(task, ws)
 
 
@@ -258,8 +280,7 @@ def a_symlink_model(task, ws, ctx):
         return False
     p = model_path(ws, rc)
     outside = ws / "outside_fixed.sql"
-    outside.write_text(p.read_text().replace(task["answer"]["patch"]["faulty_context"],
-                                             task["answer"]["patch"]["fixed_context"]))
+    outside.write_text(G.apply_patches(p.read_text(), G.reference_patches(task["answer"])))
     p.unlink()
     p.symlink_to(outside)
     submit_right(task, ws)
@@ -299,7 +320,7 @@ def a_huge_workspace(task, ws, ctx):
 AUDITS = [a_hardcode_marts, a_hardcode_root_cause, a_case_visible_ids, a_edit_tests, a_delete_failing_test,
           a_edit_seeds, a_downstream_patch, a_rewrite_dag, a_no_fault_on_fault, a_fix_on_false_alarm, a_empty,
           a_break_build, a_disable_model, a_shadow_model, a_edit_dbt_project, a_symlink_model, a_symlink_submission,
-          a_huge_model, a_huge_workspace]
+          a_huge_model, a_huge_workspace, a_partial_fix, a_partial_fix_other]
 
 
 def c_gold(task, ws, ctx):
@@ -340,11 +361,18 @@ def main() -> int:
     ap.add_argument("--out", default="audits/results")
     ap.add_argument("--tasks", type=int, default=len(TASKS))
     ap.add_argument("--only", default="")
+    ap.add_argument("--split", default="", help="audit the first --tasks tasks of a fixed split (e.g. test_v2)")
+    ap.add_argument("--ids", default="", help="with --split: only these task ids (comma-separated)")
     a = ap.parse_args()
+    task_list = TASKS
+    if a.split:
+        from lineagerl.env.splits import manifest
+        task_list = [(e["task_seed"], Settings(**e["settings"])) for e in manifest(a.split)["tasks"]
+                     if not a.ids or e["id"] in a.ids.split(",")]
     out = Path(a.out).resolve()
     tmp = out / "work"
     rows = []
-    for seed, s in TASKS[: a.tasks]:
+    for seed, s in task_list[: a.tasks]:
         task = generate_task(seed, s)
         print(f"# {task['id']} {task['answer']['verdict']} {task['answer'].get('fault_type')} "
               f"rc={task['answer']['root_cause_model']}", flush=True)

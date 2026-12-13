@@ -2,6 +2,26 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: v2 tasks built and validated (`test_v2`, Hub 0.0.7)
+
+- **Built as designed** (entry below): `Settings.n_faults`, `misleading`, `false_alarm_style`, all off
+  by default; split `test_v2`, 50 tasks, seeds from 7,400,000,000.
+- **Fix during the build (before any validation or model):** the first red-herring rule (an
+  innocent model strictly between root cause and symptom) found none when the fault sat one layer
+  below the symptom, or when the symptom was a test; 2 of the first 12 candidates failed. Widened to
+  "a suspect on the path, else any path model, else any other model feeding the symptom".
+- **Kept, recorded:** 5 candidates skipped because the drawn fault type has no second site in the same
+  model for a compound fault (fanout_double_count 2, unit_currency_mixup 2,
+  wrong_fallback_after_rename 1). Those types are under-represented among compound tasks.
+- **Composition:** 17 single, 17 compound, 17 of the 34 with misleading evidence, 16 false alarms (7
+  precise, 9 vague). The false-alarm share is 32%, above the 25% draw rate, by chance and the skips.
+- **Validation (Codespace, real dbt):** v1 manifests byte-identical (210 tasks); v2 manifest
+  identical on Linux; reference 1.0 on 50/50; no-op 0 on 34/34 faults and 1.0 on 16/16 false alarms;
+  audits on 10 v2 tasks: 166 cheats and 18 controls, 0 not as expected, including the two new
+  partial-fix audits (0 fix credit on every compound task).
+- **Generator version label kept at g3.0:** the RNG namespace uses it, and changing it would
+  regenerate every v1 task. v1 identity is checked by regeneration instead.
+
 ## 2026-12-13: Harder v2 tasks — design, written before any task is built or any model runs
 
 **What v1 lacks (from the task design, plus the one model observation already logged):** every v1

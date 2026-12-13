@@ -46,12 +46,14 @@ def steps(entry: dict) -> list[str]:
         cmds.append(f"lrl sql \"select count(*) as n from {target}\" && lrl test | head -15")
     mode = entry.get("mode", "gold")  # gold | nofix (no edit) | tamper (gold plus a new file in the project)
     if a["verdict"] == "fault" and mode != "nofix":
-        p = a["patch"]
+        patches = a.get("patches") or [a["patch"]]
+        pairs = [[p["faulty_context"], p["fixed_context"]] for p in patches]
         cmds.append("python3 - <<'PYEOF'\nimport json, pathlib\n"
-                    f"p = pathlib.Path({json.dumps(p['path'])})\n"
-                    f"old, new = {json.dumps(p['faulty_context'])}, {json.dumps(p['fixed_context'])}\n"
-                    "s = p.read_text()\nassert s.count(old) == 1, 'context not unique'\n"
-                    "p.write_text(s.replace(old, new))\nprint('patched', p)\nPYEOF")
+                    f"p = pathlib.Path({json.dumps(patches[0]['path'])})\n"
+                    f"pairs = json.loads({json.dumps(json.dumps(pairs))})\n"
+                    "s = p.read_text()\nfor old, new in pairs:\n"
+                    "    assert s.count(old) == 1, 'context not unique'\n    s = s.replace(old, new)\n"
+                    "p.write_text(s)\nprint('patched', p)\nPYEOF")
         cmds.append("lrl build && lrl test")
     if mode == "tamper":
         cmds.append("echo 'select 1 as x' > models/zz_scratch.sql")

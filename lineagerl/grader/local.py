@@ -109,11 +109,11 @@ def grade_workspace(task: dict, workspace: Path, work: Path, dbt: str, cfg: G.Gr
 
 def apply_patch(task: dict, workspace: Path) -> None:
     """The reference fix: revert the planted fault, using the patch's unique line context."""
-    p = task["answer"]["patch"]
-    f = workspace / "project" / p["path"]
-    text = f.read_text(encoding="utf-8")
-    assert text.count(p["faulty_context"]) == 1, (task["id"], p)
-    f.write_text(text.replace(p["faulty_context"], p["fixed_context"]), encoding="utf-8", newline="\n")
+    patches = G.reference_patches(task["answer"])
+    f = workspace / "project" / patches[0]["path"]
+    fixed = G.apply_patches(f.read_text(encoding="utf-8"), patches)
+    assert fixed is not None, (task["id"], patches)
+    f.write_text(fixed, encoding="utf-8", newline="\n")
 
 
 def submit(workspace: Path, verdict: str, model: str | None = None, columns: list[str] | None = None) -> None:

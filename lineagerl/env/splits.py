@@ -5,6 +5,9 @@
   and fault types, seeds disjoint from train).
 - `test`: fixed generalisation set: the held-out template (every fault type) and the held-out fault
   types on the train templates. Nothing in it can appear in `train`.
+- `test_v2`: harder tasks of a different kind, at medium size (NOTES.md, 2026-12-13): compound faults
+  (two faults in the root-cause model), misleading evidence (the git log blames an innocent model) and
+  precise false alarms. Unbenchmarked: no baselines yet.
 
 A fixed split is a manifest (lineagerl/env/manifests/<split>.json) of (task_seed, settings, digest),
 written once by `scripts/make_splits.py`. Loading regenerates every task and checks its digest, so a
@@ -32,9 +35,14 @@ TIERS = {
     "hard": dict(n_models=[150, 200, 300], fault_depth=[4, 5, 6], fanout=[2, 3], n_distractors=[6, 8, 10],
                  n_suspects=[3, 4, 5], symptom_styles=["wrong_value", "vague_report"]),
 }
-FIXED_SPLITS = {"test_easy": 50, "test_medium": 50, "test_hard": 50, "test": 60}
+V2_TIER = dict(n_models=[50, 80], fault_depth=[2, 3, 4], fanout=[1, 2], n_distractors=[4, 6, 8],
+               n_suspects=[2, 3, 4], symptom_styles=list(SYMPTOM_STYLES))
+V2_FALSE_ALARM_RATE = 0.25
+V2_COMPOUND_RATE = 0.5
+V2_MISLEADING_RATE = 0.5
+FIXED_SPLITS = {"test_easy": 50, "test_medium": 50, "test_hard": 50, "test": 60, "test_v2": 50}
 SEED_BASE = {"train": 0, "test_easy": 7_000_000_000, "test_medium": 7_100_000_000, "test_hard": 7_200_000_000,
-             "test": 7_300_000_000}  # disjoint task-seed ranges per split
+             "test": 7_300_000_000, "test_v2": 7_400_000_000}  # disjoint task-seed ranges per split
 
 
 def draw_settings(rng: random.Random, template: str, fault_type: str | None, tier: dict,
@@ -53,6 +61,19 @@ def candidates(split: str):
     i = 0
     while True:
         rng = random.Random(f"{split}:{i}")
+        if split == "test_v2":
+            fa = rng.random() < V2_FALSE_ALARM_RATE
+            tpl = TRAIN_TEMPLATES[i % len(TRAIN_TEMPLATES)]
+            ft = TRAIN_FAULT_TYPES[(i // len(TRAIN_TEMPLATES)) % len(TRAIN_FAULT_TYPES)]
+            s = draw_settings(rng, tpl, ft, V2_TIER, fa)
+            if fa:
+                s.false_alarm_style = rng.choice(["wrong_value", "vague_report"])
+            else:
+                s.n_faults = 2 if rng.random() < V2_COMPOUND_RATE else 1
+                s.misleading = rng.random() < V2_MISLEADING_RATE
+            yield SEED_BASE[split] + i, s
+            i += 1
+            continue
         fa = rng.random() < FALSE_ALARM_RATE
         if split == "test":
             # half held-out template (any fault type), half held-out fault types on train templates

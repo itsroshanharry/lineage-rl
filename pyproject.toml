@@ -1,6 +1,6 @@
 [project]
 name = "lineage-rl"
-version = "0.0.6"
+version = "0.0.7"
 description = "LineageRL: trace a downstream data symptom to its upstream root cause in a generated dbt/DuckDB project, and fix it at the source."
 readme = "README.md"
 license = "MIT"

@@ -85,8 +85,14 @@ def add_code_distractors(spec: ProjectSpec, n: int, rng: random.Random, is_harml
     return kept
 
 
-def git_log(spec: ProjectSpec, rng: random.Random, n_harmless: int, culprit: dict | None) -> tuple[str, bool]:
-    """Fake `git log` text. `culprit` = {"model", "col"} or None. Returns (text, culprit_included)."""
+HERRING_MSGS = ["Change {col} logic in {model}", "Fix {col} handling in {model} after the upstream change",
+                "Rework {col} calculation in {model}"]
+
+
+def git_log(spec: ProjectSpec, rng: random.Random, n_harmless: int, culprit: dict | None,
+            herring: dict | None = None) -> tuple[str, bool]:
+    """Fake `git log` text. `culprit` = {"model", "col"} or None. Returns (text, culprit_included).
+    `herring` = {"model", "col"} (v2 misleading evidence): the newest entry blames that innocent model."""
     models = list(spec.models)
     entries = []
     for _ in range(n_harmless):
@@ -97,6 +103,9 @@ def git_log(spec: ProjectSpec, rng: random.Random, n_harmless: int, culprit: dic
     if included:
         msg = rng.choice(CULPRIT_MSGS).format(model=culprit["model"], col=culprit["col"])
         entries.insert(rng.randint(0, len(entries)), msg + f"|{spec.models[culprit['model']].path}")
+    if herring:
+        msg = rng.choice(HERRING_MSGS).format(model=herring["model"], col=herring["col"])
+        entries.insert(0, msg + f"|{spec.models[herring['model']].path}")
     when = dt.datetime(2025, 1, 20, 17, 0)
     lines = ["# Output of `git log --stat -n 30`, pasted by the on-call bot. The repository history itself",
              "# is not available in this workspace.", ""]
