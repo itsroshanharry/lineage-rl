@@ -38,6 +38,17 @@ def sh(cmd, check=True, env=None, **kw):
 def setup():
     OUT.mkdir(parents=True, exist_ok=True)
     sh("nvidia-smi; id; nproc; free -g; df -h / /tmp | tail -2; python3 --version", check=False)
+    # Fail fast and say why: Kaggle silently runs without GPU and internet on an account that is not
+    # phone-verified, or when the weekly GPU quota is used up.
+    problems = []
+    if shutil.which("nvidia-smi") is None:
+        problems.append("no GPU (enable_gpu ignored: phone verification or GPU quota)")
+    try:
+        urllib.request.urlopen("https://pypi.org/simple/uv/", timeout=15)
+    except Exception as e:  # noqa: BLE001
+        problems.append(f"no internet ({e.__class__.__name__}: enable_internet ignored: phone verification)")
+    if problems:
+        raise SystemExit("PREFLIGHT FAILED: " + "; ".join(problems))
     try:  # this script's own folder holds the wheel (and so the task seeds): keep it from the agent users
         here = Path(__file__).resolve().parent
         if str(here) not in ("/", "/kaggle", "/kaggle/working"):
