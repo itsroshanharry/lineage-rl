@@ -90,7 +90,8 @@ the kind of problem instead:
 It has 50 tasks: 17 with one fault, 17 with two, 17 of the 34 with misleading evidence, and 16 false
 alarms. It was validated with no model: the reference fix scores 1.0 and a no-op 0 on every task, and
 the reward-hacking audits on 10 v2 tasks (166 cheat submissions, including two new audits that fix only one of the two bugs) earn no fix credit. It is not on
-the leaderboard and nothing is claimed about how hard it is. The design was written down before any
+the leaderboard. A 5-task solvability check with gpt-6-luna solved the single-fault and false-alarm
+tasks and failed both compound ones by fixing one bug of the two; that is a check, not a score. The design was written down before any
 task was built (decision log, 2026-12-13).
 
 ### Settings
