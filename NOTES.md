@@ -2,6 +2,33 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Phase 5, basic vs lineage tools (qwen4-35b-a3b-flex, `test_hard`, 10 × 2 each)
+
+**Runs.** Probe `xdezl6bg3j2viqp52s87p233` (3 × 1, basic): 1/2 fault, false alarm at the turn cap,
+$0.0024 per attempt, so the estimate held and the comparison went ahead as approved.
+Basic `s4fy7cwa71widxf7dsf8rjth`, lineage `fsslm9ki5m922synce87afe0`. Hub 0.0.6, harness v2,
+`{"temperature": 1.0, "max_tokens": 8192, "reasoning_effort": "low"}`, -c 8. 40 attempts, 0
+errors. The sampling args were confirmed in the raw traces.
+
+- **Basic 0.83 [0.67, 1.00], lineage 0.89 [0.67, 1.00]; paired +0.06 [−0.11, 0.22].** No
+  measurable difference.
+- **Checked that the conditions really differed:** the lineage prompt lists the extra commands and
+  16 of 20 attempts used them (31 `upstream` calls); basic attempts used none.
+- **Why no difference:** root cause is already 0.94 with basic tools. Failures are fix quality:
+  over-broad fan-out rewrites (8–22× the minimal patch, 2 of 3 with every table correct) and one
+  off-by-one fix that failed on held-out data. The one root-cause miss (basic) was the
+  wrong-fallback task luna also missed twice, where the attempt hit the turn cap.
+- **Kept the 5× edit-scope rule** for now. It is the spec, and changing it after seeing a model
+  fail it would be tuning to the result. Flagged in REPORT as the rule most worth revisiting.
+- **Difficulty curve, qwen4:** medium 0.85 → hard 0.83, flat; and on the same 9 hard tasks it ties
+  luna (+0.06 [−0.11, 0.22]). For this model, project size alone does not make the task harder.
+  Logged as a finding, not fixed: harder tiers need more suspects, depth and distractors, not just
+  more models.
+- **Fix:** fetching the lineage run's traces twice at the same time appended 4 duplicates to
+  `traces.jsonl`. They were removed by trace id before any number above was computed.
+- **Cost:** $0.095 inference for the probe and both runs; wallet $5.46 → $5.11 ($0.35 with
+  sandboxes, within the approved $0.30–0.40).
+
 ## 2026-12-13: Phase 5, gpt-6-luna on `test_easy`, 10 tasks × 2 attempts (difficulty curve)
 
 **Run.** Hosted eval `lzvswy2ld3xtzv8mryy52czw` (Hub 0.0.6, `task.submit = "cli"` so the harness

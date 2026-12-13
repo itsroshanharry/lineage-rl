@@ -246,6 +246,8 @@ k attempts succeed. False alarms are reported separately.
 | gpt-6-luna | easy (20 models) | 10 | 0.95 [0.85, 1.00] | 1.00 | 0.90 | 1.00 | — |
 | gpt-6-luna | medium (80 models) | 18 | 0.93 [0.86, 0.99] | 0.99 | 0.87 | 0.94 | 8/8 |
 | gpt-6-luna | hard (200 models) | 9 | 0.78 [0.56, 1.00] | 0.89 | 0.67 | 0.83 | 2/2 |
+| qwen4-35b-a3b (flex), v2 | medium (80 models) | 18 | 0.85 [0.71, 0.94] | 0.94 (k=4) | 0.61 (k=4) | 0.97 | 0/8 |
+| qwen4-35b-a3b (flex), v2 | hard (200 models) | 9 | 0.83 [0.67, 1.00] | 1.00 | 0.67 | 0.94 | 0/2 |
 
 The medium row's pass@2 and pass^2 are computed from its 4 attempts per task. The easy tier has
 1 false alarm in 50 tasks, and it was not among the 10 served.
@@ -263,6 +265,40 @@ The hard-tier failures:
 - A one-word fallback bug that luna read and missed, twice.
 - A patch downstream of the root cause.
 - A correct-model rewrite at 12× the minimal patch size, failed by the edit-scope check.
+
+**qwen4-35b-a3b does not fall from medium to hard** (0.85 → 0.83). On the same 9 hard tasks it
+ties luna: +0.06 [−0.11, 0.22], better on 2 tasks, worse on 1. So for this model the hard tier's
+size (200 models) does not make tracing harder; its failures on both tiers are fix quality and the
+turn cap. Harder tiers would need more than size: more suspects, deeper faults, more distractors.
+
+### Basic vs lineage tools, qwen4-35b-a3b on `test_hard`, 10 tasks × 2 attempts each
+
+Same 10 tasks (9 with a fault, 1 false alarm), same model and settings
+(`{"temperature": 1.0, "max_tokens": 8192, "reasoning_effort": "low"}`, harness v2). The only
+difference is the command set in the prompt: `basic` (read, build, test, sql) or `lineage` (also
+upstream, downstream, profile, diff, snapshot).
+
+| Tools | pass@1 [95% CI] | pass@2 | pass^2 | Root cause | Turn cap | Mean turns | False alarms | $ per attempt |
+|---|---|---|---|---|---|---|---|---|
+| basic | 0.83 [0.67, 1.00] | 1.00 | 0.67 | 0.94 | 0.11 | 24.9 | 0/2 | $0.0023 |
+| lineage | 0.89 [0.67, 1.00] | 0.89 | 0.89 | 1.00 | 0.06 | 23.3 | 0/2 | $0.0021 |
+
+- **Paired: lineage − basic = +0.06 [−0.11, 0.22].** Lineage better on 2 tasks, basic on 1. No
+  measurable difference at this size.
+- **The tools were used.** 16 of 20 lineage attempts called them (31 `upstream`, 3 `profile`,
+  1 `diff`, 1 `downstream`); 0 basic attempts did, and the basic prompt does not list them. Both
+  runs did most of the work in SQL (388 and 339 `lrl sql` calls).
+- **Why no difference:** qwen4 already finds the root cause without them (0.94 basic, 1.00
+  lineage). The failures the tools could address, a wrong or missing root cause, are 1 of 3 basic
+  failures: the wrong-fallback task, where the basic attempt hit the turn cap without submitting.
+- **The remaining failures are fix quality.** 4 of the 5 failed fault attempts are
+  `fanout_double_count` in `ecommerce-7200000015` (1 basic, 2 lineage) and an off-by-one fix that
+  failed on held-out data (basic). The fan-out failures are rewrites at 8–22× the minimal patch,
+  failed by the edit-scope check; 2 of the 3 rebuilt every table correctly. That is the 5× rule
+  working as specified, and it is the rule most worth revisiting if correct-but-large fixes
+  should count.
+- **False alarms:** 0/4 again, all at the turn cap. Tools do not help the model decide to stop.
+- With 9 fault tasks the interval is wide: a difference under about 0.2 could not be detected.
 
 ### gpt-oss-20b, `test_medium`, 20 tasks × 4 attempts (learnability band)
 
@@ -301,6 +337,7 @@ Paired difference (20b − luna) on the same 18 tasks: −0.69 [−0.81, −0.58
 | 2026-12-13 | Phase 5: gemini-2.5-flash-lite, `test_medium`, 20 × 4 | $0.497 inference (+ sandboxes) |
 | 2026-12-13 | Open-weight probe: qwen4-35b-a3b-flex, nemotron-3-nano, glm-4.7-flash, 5 × 1 each | $0.108 inference |
 | 2026-12-13 | Phase 5: qwen4-35b-a3b-flex, `test_medium`, 20 × 4 | $0.172 inference (+ sandboxes) |
+| 2026-12-13 | Phase 5: qwen4-35b-a3b-flex, `test_hard` probe 3 × 1, then basic vs lineage tools, 10 × 2 each | $0.095 inference; wallet $5.46 → $5.11 ($0.35 with sandboxes) |
 | 2026-12-13 | Phase 5: gpt-6-luna, `test_easy`, 10 × 2 | $0.053 inference; wallet $5.55 → $5.46 ($0.09 with sandboxes so far) |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
