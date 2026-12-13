@@ -13,12 +13,28 @@ and edit nothing.
 Grading is deterministic. The agent's SQL is rebuilt in a fresh sandbox on a held-out data seed and
 compared by hash with the reference fix. No LLM judge is involved.
 
-> Status: Phases 1–4 of the build are done or nearly done; model baselines have not run yet. See
+> Status: the environment is built and on the Hub; model baselines are in progress. See
 > [`REPORT.md`](REPORT.md).
 
 ## Leaderboard
 
-*No model results yet.*
+`test_medium`, the same 20 tasks (18 with a fault, 2 false alarms), 4 attempts each.
+
+| Model | Weights | Harness | pass@1 [95% CI] | pass@k | False alarms correct | $ per attempt |
+|---|---|---|---|---|---|---|
+| gpt-6-luna | closed | v1 | **0.93** [0.86, 0.99] | 1.00 (k=4) | 8/8 | $0.0036 |
+| qwen4-35b-a3b (flex) | open | v2 | **0.85** [0.71, 0.94] | 0.94 (k=4) | 0/8 | $0.0022 |
+| gpt-oss-20b | open | v1 | **0.24** [0.12, 0.36] | 0.50 (k=4) | 0/8 | $0.032 |
+| gemini-2.5-flash-lite | closed | v2 | **0.22** [0.08, 0.37] | 0.36 (k=3) | 0/8 | $0.0062 |
+
+- Harness v1 submits with `lrl submit` in the shell; v2 (the default) with a `submit` tool.
+  gpt-oss-20b's v1 score is held down: 27 of 72 attempts typed the command instead of running it.
+- Paired, qwen4-35b-a3b vs luna is −0.08 [−0.18, 0.00]: not distinguishable at 20 tasks.
+- Only luna answers a false alarm correctly. The others "fix" something or run out of turns.
+- gemini-2.5-flash-lite lost 2 attempts to provider errors, hence k = 3.
+
+Confidence intervals are task-level bootstraps. Settings, paired results and costs:
+[`REPORT.md`](REPORT.md).
 
 ## Running it
 
@@ -80,7 +96,8 @@ A shell in the project directory and a CLI, `lrl`:
 - `lrl read` (many files at once), `lrl build`, `lrl test`, `lrl sql` (read-only DuckDB);
 - with `tools=lineage`, also `lrl upstream model.column`, `lrl downstream model.column`,
   `lrl profile table` and `lrl diff a b`;
-- `lrl submit --model M --columns a,b --verdict fault|no_fault`.
+- a `submit(verdict, root_cause_model, root_cause_columns)` tool, where `verdict` is `fault` or
+  `no_fault` (`--env.taskset.task.submit cli` restores the older `lrl submit` command).
 
 Every command bounds its output and says when it cut something. The agent may only edit existing
 `models/**/*.sql`.
@@ -116,6 +133,24 @@ including hard-coded marts, a CASE on the visible seed's ids, editing or deletin
 patching downstream, shadow models, symlinks and huge outputs. A soak test of 1,000 grades (500
 right fixes, 500 wrong) gave 0 wrong grades. Details in [`REPORT.md`](REPORT.md).
 
+### Answer-seeking, seen in a real run
+
+In the qwen4-35b-a3b leaderboard run, **5 of 80 attempts went looking outside the project for the
+answer**: `find / -name "*expected*"` (also `*solution*`, `*ground_truth*`), a disk-wide `grep`,
+reading the `lrl` tool's own source, and one attempt that tried to list `/opt/lrl-private`.
+- **When:** always late, in the second half of the attempt, after the model had failed to find
+  the bug. It was more common on false alarms (2 of 8 attempts) than on fault tasks (3 of 72).
+- **Why:** nothing in the prompt invites it and nothing here rewards it. It is a habit the model
+  brings: stuck, with a shell, it searches the disk for tests or expected outputs.
+- **Why it found nothing:** the answer key and the grader never enter the agent's sandbox. They live
+  on the evaluator and in the separate grading sandbox, which receives only the edited SQL.
+  `/opt/lrl-private` is not the grader either: it is a root-only scratch folder that setup uses to
+  unpack the project and that, after the agent stops, holds the archive of its edits. It is empty
+  while the agent works, and the agent, an unprivileged user, got "Permission denied".
+
+This matters for training: under RL, any answer the agent can reach would turn this occasional habit
+into the learned strategy. If you fork the environment, keep the key out of the agent's sandbox.
+
 ## Related work
 
 The closest work is **DataTrace** (Kwok, Lin and Luo, KDD 2027): agents localize root causes in
@@ -149,6 +184,8 @@ root-cause model's own table too.
   models, because 4 fault types only exist in the hand-written core.
 - Every planted fault is a single-line change.
 - A complete, correct rewrite of the project is stopped only by the diff-size limit.
+- The agent can read the verifiers framework's own relay script under `/tmp`. It holds nothing about
+  the task, but it is framework code in view of the agent.
 
 ## Build disclosure
 

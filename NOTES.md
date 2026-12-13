@@ -2,6 +2,16 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: README leaderboard and answer-seeking section (Hub 0.0.6, docs only)
+
+- **Kept:** the leaderboard table and a short "Answer-seeking, seen in a real run" section in the
+  README, which is both the GitHub and the Hub page. Reason: it is the most useful thing a forker
+  can learn from the runs, and `/opt/lrl-private` needed explaining (it is setup's scratch folder,
+  not the grader).
+- **Fix:** the README's "What the agent gets" still described `lrl submit`; it now describes the
+  `submit` tool, the default since 0.0.5.
+- 0.0.6 changes no code, so runs on 0.0.5 and 0.0.6 are comparable.
+
 ## 2026-12-13: Phase 5, qwen4-35b-a3b-flex on `test_medium`, 20 tasks × 4 attempts (harness v2)
 
 **Run.** Hosted eval `fdom8kf27l5m0k5sstvya13i` (Hub 0.0.5).
