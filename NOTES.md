@@ -2,6 +2,21 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Harder tasks (v2) — the judgement call, recorded openly
+
+- **Observation that prompted it:** qwen4-35b-a3b scores the same on `test_medium` (0.85) and
+  `test_hard` (0.83), and ties luna on hard. Project size and fault depth do not make the task
+  harder for a model that traces with SQL; its failures are fix quality and false alarms.
+- **Decision:** add new difficulty dimensions in general (e.g. interacting faults, multi-line or
+  data-conditional faults, misleading evidence, more look-alike false alarms, more templates) as a
+  generator v2 with its own new, frozen splits. The v1 splits and their results stay unchanged.
+- **Guard against tuning to the score:** the dimensions are chosen and written down before any
+  model runs on them; the new tasks are validated with no model (reference 1.0, no-op 0, audits,
+  determinism); the splits are frozen; nothing is made harder or easier after seeing a score
+  (only logged defect fixes).
+- **This is an experiment, and the trigger was a model result:** said here so readers can weigh it.
+- Not started; after the Kaggle probe and training run.
+
 ## 2026-12-13: Phase 5, basic vs lineage tools (qwen4-35b-a3b-flex, `test_hard`, 10 × 2 each)
 
 **Runs.** Probe `xdezl6bg3j2viqp52s87p233` (3 × 1, basic): 1/2 fault, false alarm at the turn cap,
