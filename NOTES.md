@@ -2,6 +2,41 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Phase 5, gemini-2.5-flash-lite on `test_medium`, 20 tasks × 4 attempts (harness v2)
+
+**Run.** Hosted eval `ycchh4cxattfewjv2nmy9orw` (Hub 0.0.5, submit tool), the same 20 tasks and
+settings as the luna and gpt-oss-20b runs.
+- 80 attempts. 2 provider errors ("service temporarily unavailable"); they are excluded, so 2
+  tasks have 3 attempts and pass@k uses k = 3.
+- **Cost: $0.497 inference**, about $0.0062 per attempt. Sandboxes come on top, billed late.
+  - The token-based monitor over-stated the spend (10.3M tokens ≈ $1.03 at the list input
+    price). Most input is billed at the cached rate, about $0.047 per million in practice.
+  - Spend checks now use the billed `usage.cost` from the traces.
+
+**Results (fault tasks, 18).**
+- **pass@1 0.22 [0.08, 0.37]**, pass@3 0.36, pass^3 0.07.
+- Root cause correct 0.33; evidence recall 0.82; 17% turn-cap hits.
+- False alarms 0/8.
+- **Paired with gpt-oss-20b (v1):** −0.02 [−0.12, 0.09], a statistical tie. Gemini is better on 4
+  tasks and gpt-oss-20b on 6.
+- Paired with luna: −0.71 [−0.85, −0.56].
+- How the 72 graded fault attempts ended:
+
+| Outcome | Attempts |
+|---|---|
+| Success | 15 |
+| Named the wrong model, or said no_fault | 29 |
+| Hit the turn cap without submitting | 12 |
+| Right model, but the fix failed (held-out data or edit scope) | 8 |
+| Ended without submitting, before the cap | 6 |
+
+- Submission source: the tool in 60 of 78 graded attempts and none in 18. The tool works for
+  this model.
+- Zero by fault type: `fanout_double_count`, `reversed_case_branch`, `schema_change_mishandled`
+  and `wrong_fallback_after_rename`.
+- Largest gaps (pass@3 − pass@1): `wrong_join_key` (0.38 → 0.88) and `dropped_coalesce`
+  (0.25 → 0.75).
+
 ## 2026-12-13: Cost and capability probe of small models (harness v2, Hub 0.0.5)
 
 **Protocol.**

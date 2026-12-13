@@ -192,6 +192,26 @@ Hosted evals on the Hub build. Settings: `bash` harness, 40 turns, temperature 1
 pass@1 has a 95% task-level bootstrap interval. pass@k is the unbiased estimator; pass^k means all
 k attempts succeed. False alarms are reported separately.
 
+### Leaderboard, `test_medium` (the same 20 tasks; 18 with a fault, 2 false alarms)
+
+| Model | Weights | Harness | pass@1 [95% CI] | pass@k | pass^k | Root cause | False alarms correct | Inference $ per attempt |
+|---|---|---|---|---|---|---|---|---|
+| gpt-6-luna | closed | v1 (`lrl submit`) | **0.93** [0.86, 0.99] | 1.00 (k=4) | 0.78 | 0.94 | 8/8 | $0.0036 |
+| gpt-oss-20b | open | v1 (`lrl submit`) | **0.24** [0.12, 0.36] | 0.50 (k=4) | 0.00 | 0.24 | 0/8 | $0.032 |
+| gemini-2.5-flash-lite | closed | v2 (`submit` tool) | **0.22** [0.08, 0.37] | 0.36 (k=3) | 0.07 | 0.33 | 0/8 | $0.0062 |
+
+- gemini-2.5-flash-lite lost 2 attempts to provider errors. They are excluded, so k = 3.
+- Paired on the same 18 fault tasks:
+  - gemini-2.5-flash-lite vs gpt-oss-20b: −0.02 [−0.12, 0.09], a tie;
+  - both are far behind luna.
+- **Harness versions differ.** v2 replaced `lrl submit` with a `submit` function tool (see the
+  decision log).
+  - luna never failed to submit, so v1 does not hold it back.
+  - gpt-oss-20b's v1 number is affected: 27 of 72 attempts typed the submit command instead of
+    running it.
+  - A 5-task probe of gpt-oss-20b on v2 (2/5) suggests a v2 re-run would not move it much: it now
+    sometimes writes the verdict as text instead of calling the tool.
+
 ### gpt-6-luna, `test_medium`, 20 tasks × 4 attempts (solvability check)
 
 | Model | Fault tasks | pass@1 [95% CI] | pass@4 | pass^4 | Root cause | Evidence recall | False alarms correct |
@@ -255,6 +275,8 @@ Paired difference (20b − luna) on the same 18 tasks: −0.69 [−0.81, −0.58
 | 2026-12-13 | New account: image re-push + 5-task luna smoke (`test_easy`) | ~$0.01 |
 | 2026-12-13 | Phase 5: gpt-6-luna, `test_hard`, 10 × 2 | $0.096 inference (+ sandboxes, read after billing settles) |
 | 2026-12-13 | Phase 5: gpt-oss-20b, `test_medium`, 20 × 4 | $2.58 inference (+ sandboxes, read after billing settles) |
+| 2026-12-13 | Small-model probe: gpt-oss-20b, qwen3-30b-a3b-instruct, gemini-2.5-flash-lite, `test_medium`, 5 × 1 each | $0.205 inference |
+| 2026-12-13 | Phase 5: gemini-2.5-flash-lite, `test_medium`, 20 × 4 | $0.497 inference (+ sandboxes) |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.
