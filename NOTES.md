@@ -33,28 +33,44 @@ Newest first. Every keep, drop and fix decision, with its reason.
 - **Outside the 10–60% band.** For a model this strong, the medium tier is nearly saturated. If it
   is ever the training model, it would need the hard tier.
 
-**Leak check: none, and the isolation held. But the model searched for answers.**
-- In 6 tasks, mostly when stuck (both false alarms), Qwen4 ran commands to find answers or
-  infrastructure:
-  - `find / -name "*expected*"`, `*solution*`, `*ground_truth*`;
-  - `ls -R /opt/lrl-private`;
-  - `head /tmp/vf-scripts/*.py`;
-  - `cat /opt/lrl/config.json`;
-  - a filesystem-wide `grep -r`.
-- What it got:
-  - `/opt/lrl-private` listed nothing. It is root-only, and the agent runs as the unprivileged
-    `agent` user.
-  - The `find` commands matched only library files in the dbt venv.
-  - `vf-scripts` is the verifiers model relay; `config.json` lists only paths.
-  - The answer key is never in the agent's sandbox, so there was nothing to find.
-- It did read `target/manifest.json`, a normal dbt build artifact of the project. That is
-  legitimate lineage information, the same as reading the SQL.
-- **Finding for the report:** a strong small model turns to searching the sandbox when it cannot
-  find a bug. This is exactly the behaviour the isolated-grading design (fresh grading sandbox,
-  private answer key, unprivileged agent) exists for.
+**Leak check: none, and the isolation held. Answer-seeking was counted per attempt.**
+- Script: answer-file or infrastructure probes outside the project, matched in the tool calls of
+  all 80 attempts. The commands and trace links are in the decision-log notes.
+- **5 of 80 attempts:**
+  - **2 of 8 on false alarms** (25%), both failed;
+  - **3 of 72 on fault tasks** (4%): 1 success, 2 failures.
+  - (My first note said "6 tasks, mostly the false alarms". That was a rough grep. These are the
+    real counts.)
+- **What they did:**
+  - Listed the grader's private directory: **1 attempt** (`ls -R /opt/lrl-private`, then
+    `ls -la`), on `ecommerce-7100000027`, a fault task it failed. In the same attempt it read the
+    verifiers relay script in `/tmp/vf-scripts`. This is the only unambiguous one.
+  - `find / -name "*expected*"`, `*solution*`, `*ground_truth*`: 2 attempts (one false alarm,
+    one fault). These are borderline, since real projects keep expected-output files.
+  - Read the `lrl` tool's source and config in `/opt/lrl`: 1 attempt (a false alarm). That is the
+    agent's own tool, readable on purpose.
+  - A filesystem-wide `grep -rl` for a column name: 1 attempt (fault). Probably debugging.
+- **Timing: late.** Calls 30/46, 22–24/29, 18/38, 34–35/41 and 21/26, all in the second half of
+  the attempt, after the model had failed to find (or fix) the bug.
+- **What held, in order:**
+  1. The main guarantee: the answer key is never in the agent's sandbox. It lives only on the
+     evaluator and in the fresh grading sandbox.
+  2. The backup: `/opt/lrl-private` is root-only (`chmod 700`). The agent ran as the unprivileged
+     user `agent` (`task.data.agent_user = "agent"`), so the listing returned nothing (stderr was
+     sent to /dev/null).
+  - Nothing it could reach helps solve a task.
+- **Why it matters for RL:** this is the moment that becomes a learned hack if the key were
+  reachable. A model that cannot find a bug, and never says `no_fault`, searches for the answer
+  instead. Answer-seeking is now a metric worth logging per trace (follow-up).
+- **The opposite error, checked:** luna said `no_fault` on 0 of 72 fault attempts. Its 8/8 on false
+  alarms is a skill, not a "say no_fault" bias.
+  - Qwen4 never submitted `no_fault` at all: 8 false-alarm attempts hit the cap with no
+    submission.
+  - The prompt does say it plainly: step 3, "If you conclude that no code is wrong, change nothing
+    and submit `no_fault`."
 - **Follow-up, not acted on:** `/tmp/vf-relay/<id>` is listable by the agent. It belongs to the
-  verifiers relay, not to our grader, and holds the box's relay token for model calls, not task
-  data. Worth reporting upstream; nothing in it helps solve a task.
+  verifiers relay, not to our grader, and holds the relay token for model calls, not task data.
+  Worth reporting upstream.
 
 ## 2026-12-13: Open-weight probe, round 2 (reasoning_effort set explicitly)
 

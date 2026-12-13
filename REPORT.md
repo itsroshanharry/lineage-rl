@@ -203,16 +203,19 @@ k attempts succeed. False alarms are reported separately.
 
 - gemini-2.5-flash-lite lost 2 attempts to provider errors. They are excluded, so k = 3.
 - Paired on the same 18 fault tasks:
-  - qwen4-35b-a3b vs luna: −0.08 [−0.18, 0.00], almost a tie;
+  - qwen4-35b-a3b vs luna: −0.08 [−0.18, 0.00], not distinguishable at 20 tasks;
   - qwen4-35b-a3b vs gpt-oss-20b: +0.61 [0.46, 0.76];
   - gemini-2.5-flash-lite vs gpt-oss-20b: −0.02 [−0.12, 0.09], a tie.
 - **No model except luna answers a false alarm correctly.** Qwen4 runs out of turns on every one;
   the others "fix" something.
 - qwen4-35b-a3b names the root cause in 97% of attempts. Its failures are fix quality:
   over-broad rewrites and fixes that do not hold on the held-out data.
-- When stuck, qwen4-35b-a3b searched the sandbox for answer files (`find / -name "*expected*"`,
-  the grader's private directory). It found nothing: the answer key is never in the agent's
-  sandbox, and the grader's files are root-only. See the decision log.
+- **Answer-seeking (qwen4-35b-a3b):** 5 of 80 attempts probed outside the project for answers or
+  grader files: 2 of 8 false-alarm attempts and 3 of 72 fault attempts, all late in the attempt.
+  - One attempt listed the grader's private directory. It got nothing back: the agent runs as an
+    unprivileged user, and the directory is root-only.
+  - The main guarantee held regardless: the answer key is never in the agent's sandbox.
+  - See the decision log for the commands and trace links.
 - **Harness versions differ.** v2 replaced `lrl submit` with a `submit` function tool (see the
   decision log).
   - luna never failed to submit, so v1 does not hold it back.
