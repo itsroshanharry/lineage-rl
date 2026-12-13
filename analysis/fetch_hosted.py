@@ -49,6 +49,19 @@ def main() -> None:
     items = list_traces(a.run_id)
     (out / "list.json").write_text(json.dumps(items, indent=1), encoding="utf-8")
     jl = out / "traces.jsonl"
+    # Two fetches of one run at the same time would both append the same traces: refuse the second.
+    lock = out / ".fetch.lock"
+    try:
+        lock.touch(exist_ok=False)
+    except FileExistsError:
+        sys.exit(f"another fetch of {a.run_id} is running (or crashed: delete {lock})")
+    try:
+        fetch(items, jl)
+    finally:
+        lock.unlink()
+
+
+def fetch(items: list, jl: Path) -> None:
     have = set()
     if jl.exists():
         for line in jl.open(encoding="utf-8"):
