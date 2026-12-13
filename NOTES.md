@@ -2,6 +2,25 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Phase 5, gpt-6-luna on `test_easy`, 10 tasks × 2 attempts (difficulty curve)
+
+**Run.** Hosted eval `lzvswy2ld3xtzv8mryy52czw` (Hub 0.0.6, `task.submit = "cli"` so the harness
+matches luna's medium and hard runs), `{"temperature": 1.0, "max_tokens": 8192}` as before.
+20 attempts, 0 errors, 0 turn-cap hits, mean 9.2 turns.
+- **pass@1 0.95 [0.85, 1.00]**, pass@2 1.00, pass^2 0.90; root cause 1.00. No false alarm was
+  served (the tier has 1 in 50).
+- **Curve (luna):** easy 0.95 → medium 0.93 → hard 0.78. Easy and medium overlap; only the step to
+  hard is clear. Kept as is: luna is the solvability check, and the slope across tiers needs a
+  weaker model (qwen4 on hard is proposed).
+- **The one failure is genuine:** `saas_billing-7000000013`, `wrong_fallback_after_rename`. The
+  bug is `coalesce(plan_code, requested_plan)`, and the fix is `legacy_plan`. luna swapped the
+  arguments to `coalesce(requested_plan, plan_code)`, then added `where not s.is_trial` downstream
+  in `int_subscriptions_enriched`. Root cause and columns were right; check 2 failed (10 tables
+  mismatched on both seeds). The other attempt on the same task passed.
+- Same fault type as both of luna's hard-tier misses: its most consistent blind spot.
+- **Cost:** $0.053 inference ($0.0026 per attempt); wallet $5.55 → $5.46 so far, sandbox billing
+  may still post.
+
 ## 2026-12-13: README leaderboard and answer-seeking section (Hub 0.0.6, docs only)
 
 - **Kept:** the leaderboard table and a short "Answer-seeking, seen in a real run" section in the

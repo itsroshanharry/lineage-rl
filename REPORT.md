@@ -239,16 +239,25 @@ k attempts succeed. False alarms are reported separately.
 - Medium is close to saturated for luna, as the probe predicted. Harder tiers are where strong
   models separate.
 
-### gpt-6-luna, `test_hard`, 10 tasks × 2 attempts (difficulty curve)
+### Difficulty curve, gpt-6-luna (easy and hard: 10 tasks × 2 attempts)
 
 | Model | Tier | Fault tasks | pass@1 [95% CI] | pass@2 | pass^2 | Root cause | False alarms correct |
 |---|---|---|---|---|---|---|---|
+| gpt-6-luna | easy (20 models) | 10 | 0.95 [0.85, 1.00] | 1.00 | 0.90 | 1.00 | — |
 | gpt-6-luna | medium (80 models) | 18 | 0.93 [0.86, 0.99] | 0.99 | 0.87 | 0.94 | 8/8 |
 | gpt-6-luna | hard (200 models) | 9 | 0.78 [0.56, 1.00] | 0.89 | 0.67 | 0.83 | 2/2 |
 
-The medium row's pass@2 and pass^2 are computed from its 4 attempts per task.
+The medium row's pass@2 and pass^2 are computed from its 4 attempts per task. The easy tier has
+1 false alarm in 50 tasks, and it was not among the 10 served.
 
-Success falls with size and depth.
+Success falls with size and depth, but for luna only the step to hard is clear: easy (0.95) and
+medium (0.93) overlap. luna is the solvability check, not the model the band is set for; a weaker
+model is needed to see the slope across all three tiers.
+
+The easy-tier failure (1 of 20 attempts) was `wrong_fallback_after_rename` again: luna found the
+right model and column, but swapped the `coalesce` arguments instead of replacing the wrong
+fallback column, then added a filter downstream. The same fault type caused both hard-tier misses
+below, so a one-word wrong fallback is luna's most consistent blind spot across tiers.
 
 The hard-tier failures:
 - A one-word fallback bug that luna read and missed, twice.
@@ -292,6 +301,7 @@ Paired difference (20b − luna) on the same 18 tasks: −0.69 [−0.81, −0.58
 | 2026-12-13 | Phase 5: gemini-2.5-flash-lite, `test_medium`, 20 × 4 | $0.497 inference (+ sandboxes) |
 | 2026-12-13 | Open-weight probe: qwen4-35b-a3b-flex, nemotron-3-nano, glm-4.7-flash, 5 × 1 each | $0.108 inference |
 | 2026-12-13 | Phase 5: qwen4-35b-a3b-flex, `test_medium`, 20 × 4 | $0.172 inference (+ sandboxes) |
+| 2026-12-13 | Phase 5: gpt-6-luna, `test_easy`, 10 × 2 | $0.053 inference; wallet $5.55 → $5.46 ($0.09 with sandboxes so far) |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.
