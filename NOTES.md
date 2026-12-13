@@ -2,6 +2,60 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Phase 5, qwen4-35b-a3b-flex on `test_medium`, 20 tasks × 4 attempts (harness v2)
+
+**Run.** Hosted eval `fdom8kf27l5m0k5sstvya13i` (Hub 0.0.5).
+- Settings: `{"temperature": 1.0, "max_tokens": 8192, "reasoning_effort": "low"}`, -c 8.
+- 80 attempts, 0 errors.
+- **Cost: $0.172 inference**, about $0.0022 per attempt, the cheapest model on the leaderboard.
+  Sandboxes come on top. Wallet $6.05 → $5.86 at the end of the run, before late sandbox billing.
+  A monitor tracked billed cost every 3 minutes, against a $0.70 stop line.
+
+**Results (fault tasks, 18).**
+- **pass@1 0.85 [0.71, 0.94]**, pass@4 0.94, pass^4 0.61.
+- Root cause correct 0.97; evidence recall 0.93; 6% turn-cap hits.
+- **False alarms 0/8.** All 8 attempts hit the 40-turn cap without ever submitting `no_fault`.
+- Paired:
+  - vs luna, −0.08 [−0.18, 0.00]: almost a tie, luna better on 6 tasks and Qwen4 on 2;
+  - vs gpt-oss-20b (v1), +0.61 [0.46, 0.76], better on 16 tasks.
+- How the 72 fault attempts ended:
+
+| Outcome | Attempts |
+|---|---|
+| Success | 61 |
+| Right model, but the fix failed on the held-out seed | 5 |
+| Right model, but the fix was over 5× the minimal patch | 4 |
+| Hit the turn cap without submitting | 2 |
+
+  - It finds the root cause almost always. Its failures are fix quality: over-broad rewrites and
+    fixes that do not hold on new data.
+  - Weakest fault types: `schema_change_mishandled` 0.50 and `reversed_case_branch` 0.50.
+- **Outside the 10–60% band.** For a model this strong, the medium tier is nearly saturated. If it
+  is ever the training model, it would need the hard tier.
+
+**Leak check: none, and the isolation held. But the model searched for answers.**
+- In 6 tasks, mostly when stuck (both false alarms), Qwen4 ran commands to find answers or
+  infrastructure:
+  - `find / -name "*expected*"`, `*solution*`, `*ground_truth*`;
+  - `ls -R /opt/lrl-private`;
+  - `head /tmp/vf-scripts/*.py`;
+  - `cat /opt/lrl/config.json`;
+  - a filesystem-wide `grep -r`.
+- What it got:
+  - `/opt/lrl-private` listed nothing. It is root-only, and the agent runs as the unprivileged
+    `agent` user.
+  - The `find` commands matched only library files in the dbt venv.
+  - `vf-scripts` is the verifiers model relay; `config.json` lists only paths.
+  - The answer key is never in the agent's sandbox, so there was nothing to find.
+- It did read `target/manifest.json`, a normal dbt build artifact of the project. That is
+  legitimate lineage information, the same as reading the SQL.
+- **Finding for the report:** a strong small model turns to searching the sandbox when it cannot
+  find a bug. This is exactly the behaviour the isolated-grading design (fresh grading sandbox,
+  private answer key, unprivileged agent) exists for.
+- **Follow-up, not acted on:** `/tmp/vf-relay/<id>` is listable by the agent. It belongs to the
+  verifiers relay, not to our grader, and holds the box's relay token for model calls, not task
+  data. Worth reporting upstream; nothing in it helps solve a task.
+
 ## 2026-12-13: Open-weight probe, round 2 (reasoning_effort set explicitly)
 
 The same 5 tasks and protocol as round 1. Sampling settings

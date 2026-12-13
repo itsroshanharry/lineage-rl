@@ -197,13 +197,22 @@ k attempts succeed. False alarms are reported separately.
 | Model | Weights | Harness | pass@1 [95% CI] | pass@k | pass^k | Root cause | False alarms correct | Inference $ per attempt |
 |---|---|---|---|---|---|---|---|---|
 | gpt-6-luna | closed | v1 (`lrl submit`) | **0.93** [0.86, 0.99] | 1.00 (k=4) | 0.78 | 0.94 | 8/8 | $0.0036 |
+| qwen4-35b-a3b (flex) | open | v2 (`submit` tool), reasoning effort low | **0.85** [0.71, 0.94] | 0.94 (k=4) | 0.61 | 0.97 | 0/8 | $0.0022 |
 | gpt-oss-20b | open | v1 (`lrl submit`) | **0.24** [0.12, 0.36] | 0.50 (k=4) | 0.00 | 0.24 | 0/8 | $0.032 |
 | gemini-2.5-flash-lite | closed | v2 (`submit` tool) | **0.22** [0.08, 0.37] | 0.36 (k=3) | 0.07 | 0.33 | 0/8 | $0.0062 |
 
 - gemini-2.5-flash-lite lost 2 attempts to provider errors. They are excluded, so k = 3.
 - Paired on the same 18 fault tasks:
-  - gemini-2.5-flash-lite vs gpt-oss-20b: −0.02 [−0.12, 0.09], a tie;
-  - both are far behind luna.
+  - qwen4-35b-a3b vs luna: −0.08 [−0.18, 0.00], almost a tie;
+  - qwen4-35b-a3b vs gpt-oss-20b: +0.61 [0.46, 0.76];
+  - gemini-2.5-flash-lite vs gpt-oss-20b: −0.02 [−0.12, 0.09], a tie.
+- **No model except luna answers a false alarm correctly.** Qwen4 runs out of turns on every one;
+  the others "fix" something.
+- qwen4-35b-a3b names the root cause in 97% of attempts. Its failures are fix quality:
+  over-broad rewrites and fixes that do not hold on the held-out data.
+- When stuck, qwen4-35b-a3b searched the sandbox for answer files (`find / -name "*expected*"`,
+  the grader's private directory). It found nothing: the answer key is never in the agent's
+  sandbox, and the grader's files are root-only. See the decision log.
 - **Harness versions differ.** v2 replaced `lrl submit` with a `submit` function tool (see the
   decision log).
   - luna never failed to submit, so v1 does not hold it back.
@@ -277,6 +286,8 @@ Paired difference (20b − luna) on the same 18 tasks: −0.69 [−0.81, −0.58
 | 2026-12-13 | Phase 5: gpt-oss-20b, `test_medium`, 20 × 4 | $2.58 inference (+ sandboxes, read after billing settles) |
 | 2026-12-13 | Small-model probe: gpt-oss-20b, qwen3-30b-a3b-instruct, gemini-2.5-flash-lite, `test_medium`, 5 × 1 each | $0.205 inference |
 | 2026-12-13 | Phase 5: gemini-2.5-flash-lite, `test_medium`, 20 × 4 | $0.497 inference (+ sandboxes) |
+| 2026-12-13 | Open-weight probe: qwen4-35b-a3b-flex, nemotron-3-nano, glm-4.7-flash, 5 × 1 each | $0.108 inference |
+| 2026-12-13 | Phase 5: qwen4-35b-a3b-flex, `test_medium`, 20 × 4 | $0.172 inference (+ sandboxes) |
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.
