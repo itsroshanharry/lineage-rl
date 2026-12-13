@@ -351,6 +351,14 @@ are under-represented among compound tasks.
   only one of the two compound faults; both score 0 fix credit on every compound task
   (`audits/results_v2/`).
 
+**Solvability check (not a benchmark result):** gpt-6-luna, the first 5 tasks served, 1 attempt each
+(hosted eval `zsfzqdl5fcqayh1zvuhqw3uw`, Hub 0.0.7, submit tool). It solved 3: a single fault with
+misleading evidence, a plain single fault, and a vague false alarm. It failed both compound tasks the
+same way: right root-cause model, one of the two bugs fixed, then submitted (check 2 failed: one
+table still wrong on both seeds). So the single-fault and false-alarm kinds are solvable by a strong
+model; no model has yet solved a compound task (the reference fix does, on all 17). Five attempts
+support nothing more than that.
+
 ## Costs
 
 | Date | Run | Cost |
@@ -368,7 +376,14 @@ are under-represented among compound tasks.
 | 2026-12-13 | Open-weight probe: qwen4-35b-a3b-flex, nemotron-3-nano, glm-4.7-flash, 5 × 1 each | $0.108 inference |
 | 2026-12-13 | Phase 5: qwen4-35b-a3b-flex, `test_medium`, 20 × 4 | $0.172 inference (+ sandboxes) |
 | 2026-12-13 | Phase 5: qwen4-35b-a3b-flex, `test_hard` probe 3 × 1, then basic vs lineage tools, 10 × 2 each | $0.095 inference; wallet $5.46 → $5.11 ($0.35 with sandboxes) |
+| 2026-12-13 | v2 solvability check: gpt-6-luna, `test_v2`, 5 × 1 | $0.023 inference (trace `usage.cost`) |
 | 2026-12-13 | Phase 5: gpt-6-luna, `test_easy`, 10 × 2 | $0.053 inference; wallet $5.55 → $5.46 ($0.09 with sandboxes so far) |
+
+**Wallet check, 2026-12-13 evening.** The four runs since the $5.55 reading (luna `test_easy`, the
+qwen4 hard probe and basic/lineage runs, the luna v2 check) took the wallet to $4.71: **$0.84**, against
+about $0.47 logged per run. Sandbox charges post late, and inference is billed in batched rows
+($0.28 and $0.08) that are larger than the trace `usage.cost` sums for the same window, so the
+per-run figures above are lower bounds. The wallet delta is the number to trust.
 
 All other work so far (generation, grading, audits, soak test, Docker end-to-end runs) ran locally or
 in the Codespace at no Prime cost.

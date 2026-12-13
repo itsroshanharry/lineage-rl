@@ -2,6 +2,26 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: v2 solvability check (luna, 5 × 1) and a cost correction
+
+**Run.** Hosted eval `zsfzqdl5fcqayh1zvuhqw3uw` (approved): gpt-6-luna on the first 5 stratified
+`test_v2` tasks, 1 attempt each, `{"temperature": 1.0, "max_tokens": 8192}`, submit tool. 0 errors.
+- Solved 3/5: single + misleading (`ecommerce-7400000000`), single (`ecommerce-7400000009`), vague
+  false alarm (`saas_billing-7400000022`).
+- Failed both compound tasks the same way: right model, one bug fixed, submitted.
+  - `ad_spend-7400000008`: fixed the join key, left `b.n_campaigns` without its `coalesce`.
+  - `saas_billing-7400000004` (also misleading): fixed the `lag` partition, left the window frame
+    ending at `1 preceding`.
+  - That is the failure the compound design targets. Not retuned: n = 5, and nothing is changed
+    after a score.
+- The misleading git log did not pull luna to the wrong model in either misleading task.
+- Inference $0.023 by trace `usage.cost`.
+
+**Cost correction.** Wallet $5.55 before luna `test_easy` → $4.71 after this run: $0.84 for luna easy,
+the qwen4 hard probe and comparison, and this check, against ~$0.47 logged per run. Inference is billed
+in batched rows ($0.28, $0.08) larger than the trace cost sums, and sandboxes post late. Per-run figures
+are lower bounds; REPORT now says so. From now on, report the wallet delta per session as the cost.
+
 ## 2026-12-13: v2 tasks built and validated (`test_v2`, Hub 0.0.7)
 
 - **Built as designed** (entry below): `Settings.n_faults`, `misleading`, `false_alarm_style`, all off
