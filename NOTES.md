@@ -2,6 +2,24 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Open-weight probe, round 2 (reasoning_effort set explicitly)
+
+The same 5 tasks and protocol as round 1. Sampling settings
+`{"temperature": 1.0, "max_tokens": 8192, "reasoning_effort": "low"}`; the raw traces show all three
+reached every model. -c 5 (5 tasks). Summaries come from `analysis/probe_summary.py`.
+
+| Model | Eval id | Solved (fault / false alarm) | $ per attempt | Mean turns | Turn cap | Errors | Notes |
+|---|---|---|---|---|---|---|---|
+| **qwen/qwen4-35b-a3b-flex** | `fat83n1azfgxjx8atgoqgo62` | **4/4** · 0/1 | **$0.0027** | 24 | 2 | 0 | Reasoning 300–10k tokens per attempt; cached input nearly free; solved `wrong_fallback_after_rename`, which every other small model missed |
+| nvidia/nemotron-3-nano-30b-a3b | `my43t7rvucnnhf8tp6c0a1il` | 1/4 · 0/1 | $0.0038 | 12 | 0 | 0 | Quits early: 3 attempts ended after 3–7 turns with a final message and no submission; no reasoning tokens reported (it ignores the effort setting) |
+| z-ai/glm-4.7-flash | `u3gspd7apnlg3ve2s2za02o7` | 1/4 · 0/1 | $0.0151 | 39 | 4 | 0 | Wanders: 4 of 5 attempts hit the 40-turn cap; no prompt caching, so it is the most expensive per attempt |
+
+- Probe cost: $0.108 inference. Wallet $6.25 → $6.09.
+- Still no small model answers the false alarm.
+- **Decision:** qwen4-35b-a3b-flex is the open-weight candidate for a full run; Nemotron and GLM
+  are dropped from the leaderboard. Its 4/4 is on 4 tasks only: the full run decides whether it
+  lands in the 10–60% band or near luna.
+
 ## 2026-12-13: Sampling settings audit (rules carried over from pycode-env)
 
 I checked the raw traces of the three leaderboard runs.
