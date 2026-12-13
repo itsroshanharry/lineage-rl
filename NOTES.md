@@ -2,6 +2,41 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Harder v2 tasks — design, written before any task is built or any model runs
+
+**What v1 lacks (from the task design, plus the one model observation already logged):** every v1
+fault is a single one-line change; evidence is never actively misleading (the git log either holds
+the culprit or nothing relevant); and every v1 false alarm is a vague report, so a precise
+"the value should be X" report is always a real fault: a shortcut.
+
+**Three new task properties (generator options, all off by default, so v1 tasks are unchanged):**
+1. **Compound fault** (`n_faults=2`): two faults planted in the same root-cause model. Each one alone
+   must change that model's table on both data seeds, so fixing one is not enough; together they
+   must change a mart or fail a test. The answer key holds both patches; the minimal patch is their
+   sum. Why harder: the agent must keep checking after the first discrepancy it explains.
+2. **Misleading evidence** (`misleading=True`): the git log omits the real culprit commit and its
+   most recent entry blames an innocent model on the path between the root cause and the symptom
+   (a suspect when there is one), with a message naming one of its columns; that model also gets a
+   TODO comment about the column. Comment only: no table changes. Why harder: recency and comments
+   must be weighed against data evidence.
+3. **Precise false alarms** (`false_alarm_style="wrong_value"`): a real data change reported the way
+   a fault is ("the row where ... shows X; the finance team is confident the correct value is Y"),
+   Y being the value before the data changed. Why harder: removes the v1 shortcut above.
+
+**The v2 split, `test_v2`:** 50 fixed tasks on the 3 train templates and 10 train fault types, at
+medium size (50–80 models, fault 2–4 layers up, fanout 1–2, 4–8 distractors, 2–4 suspects, all
+three report styles). Size is held at medium on purpose: it was shown not to be the lever.
+Per task: false alarm 25% (half precise, half vague); for faults, compound with probability 0.5 and
+misleading with probability 0.5, drawn independently.
+
+**Validation before release (no model involved):** reference fix 1.0 and no-op 0 on all 50, through
+real dbt on Linux; a new audit that fixes only one of the two compound faults must score 0 fix
+credit; the existing reward-hacking audits on a sample of v2 tasks; all v1 manifests regenerate
+byte-identical; the v2 manifest regenerates identically.
+
+**Release:** shipped as an unbenchmarked tier ("no baselines yet"), outside the leaderboard. A
+5-task solvability check with a strong model only if approved. Nothing is retuned after any score.
+
 ## 2026-12-13: Harder tasks (v2) — the judgement call, recorded openly
 
 - **Observation that prompted it:** qwen4-35b-a3b scores the same on `test_medium` (0.85) and
