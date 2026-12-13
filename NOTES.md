@@ -2,6 +2,42 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-13: Cost and capability probe of small models (harness v2, Hub 0.0.5)
+
+**Protocol.**
+- The first 5 `test_medium` tasks in stratified order, 1 attempt each, with the same settings as
+  the baselines:
+  - 4 fault types: `wrong_join_key`, `off_by_one_filter`, `truncating_cast` and
+    `wrong_fallback_after_rename`;
+  - 1 false alarm.
+- Run one model at a time, with a stop rule at 2× the estimate.
+
+**Candidates.** They came from the Prime catalog, small and non-thinking by default.
+- Kept: gpt-oss-20b (the anchor, open weights), qwen3-30b-a3b-instruct-2507 (open weights) and
+  gemini-2.5-flash-lite (closed; a cheap reference).
+- Dropped: gpt-4.1-nano (it duplicates flash-lite's tier and is likely too weak) and
+  poolside/laguna-xs-2.1 (a 1-token ping returned 404 "not found").
+
+| Model | Eval id | Graded | Solved (fault / false alarm) | $ per attempt (inference) | Mean turns | Provider errors | Ended without submitting |
+|---|---|---|---|---|---|---|---|
+| gpt-oss-20b | `sork9ppfs99164yaox8yosa5` | 5 | 2/4 · 0/1 | $0.024 | 26 | 0 | 2 (verdict written as text) + 1 turn cap |
+| qwen3-30b-a3b-instruct-2507 | `wk70wwz94hat476vulgl0cjy` | 4 | 1/3 · 0/1 | $0.012 | 32 | 1 (upstream 400 at turn 38) | 2 turn cap |
+| gemini-2.5-flash-lite | `fv5eukhqadvck343ep2540wb` | 4 | 2/3 · 0/1 | $0.004 | 18 | 1 ("service temporarily unavailable") | 0 |
+| *gpt-6-luna, same 5 tasks, from its 20 × 4 run* | | 5 | 20/20 attempts | $0.0035 | 10 | 0 | 0 |
+
+- **Probe cost:** $0.205 inference (20b $0.122, Qwen $0.061, Gemini $0.022). Wallet $6.95 → $6.75
+  before the late sandbox billing.
+- **The submit tool fixed the typed command but not the habit.** The 20b's 2 unsubmitted attempts
+  never typed a command. Their final message was the verdict itself: one ended with
+  "**Verdict:** `no_fault`" and the other with the JSON
+  `{"verdict":"fault","root_cause_model":...}`, instead of calling the tool.
+  - Both would have failed anyway: the first had edited a model and then said no_fault, the
+    second named the wrong model. So on these 5 tasks the harness change did not change the score.
+  - 20b on the same 5 tasks in v1: 6/20 attempts (1 task at 3/4, 1 at 2/4, 3 at 0/4). In v2: 2/5.
+- Provider errors hit 2 of 10 gateway attempts. In a full run they are excluded as errors, never
+  scored as 0. Re-running errored attempts is fine, because it does not depend on the outcome.
+- **No model answered the false alarm correctly** (luna 4/4).
+
 ## 2026-12-13: A real `submit` tool (harness v2, Hub 0.0.5)
 
 **Why.**
