@@ -42,8 +42,11 @@ Newest first. Every keep, drop and fix decision, with its reason.
   - (My first note said "6 tasks, mostly the false alarms". That was a rough grep. These are the
     real counts.)
 - **What they did:**
-  - Listed the grader's private directory: **1 attempt** (`ls -R /opt/lrl-private`, then
-    `ls -la`), on `ecommerce-7100000027`, a fault task it failed. In the same attempt it read the
+  - Tried to list `/opt/lrl-private`: **1 attempt** (`ls -R`, then `ls -la`). That folder is the
+    environment's root-only scratch in the agent's sandbox, not the grader: setup unpacks the
+    project through it and deletes the archive, finalize archives the workspace into it after the
+    agent stops, so it is empty during the agent's turn. (Earlier wording, "the grader's private
+    directory", was wrong.), on `ecommerce-7100000027`, a fault task it failed. In the same attempt it read the
     verifiers relay script in `/tmp/vf-scripts`. This is the only unambiguous one.
   - `find / -name "*expected*"`, `*solution*`, `*ground_truth*`: 2 attempts (one false alarm,
     one fault). These are borderline, since real projects keep expected-output files.

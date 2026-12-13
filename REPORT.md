@@ -212,8 +212,9 @@ k attempts succeed. False alarms are reported separately.
   over-broad rewrites and fixes that do not hold on the held-out data.
 - **Answer-seeking (qwen4-35b-a3b):** 5 of 80 attempts probed outside the project for answers or
   grader files: 2 of 8 false-alarm attempts and 3 of 72 fault attempts, all late in the attempt.
-  - One attempt listed the grader's private directory. It got nothing back: the agent runs as an
-    unprivileged user, and the directory is root-only.
+  - One attempt tried to list `/opt/lrl-private`, the environment's root-only scratch folder in
+    the agent's sandbox (setup and finalize use it; it is empty while the agent works). It got
+    "Permission denied": the agent runs as an unprivileged user.
   - The main guarantee held regardless: the answer key is never in the agent's sandbox.
   - See the decision log for the commands and trace links.
 - **Harness versions differ.** v2 replaced `lrl submit` with a `submit` function tool (see the
