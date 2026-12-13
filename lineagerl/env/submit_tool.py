@@ -20,6 +20,27 @@ class LineageState(vf.State):
     submit_calls: int = 0
 
 
+def check_submit(verdict: str, root_cause_model: str, root_cause_columns: list[str] | None,
+                 model_names: list[str]) -> tuple[dict | None, str]:
+    """The tool's rules, shared with the local runner (lineagerl/train/local_agent.py): the
+    submission to record (None if rejected) and the message the agent sees."""
+    cols = [c.strip() for c in (root_cause_columns or []) if isinstance(c, str) and c.strip()]
+    if verdict == "fault":
+        if not root_cause_model:
+            return None, "error: verdict \"fault\" needs root_cause_model (the model where the bug is) and root_cause_columns"
+        if model_names and root_cause_model not in model_names:
+            return None, f"error: no model named {root_cause_model!r} under models/"
+    elif verdict == "no_fault":
+        if root_cause_model or cols:
+            return None, "error: verdict \"no_fault\" takes no root_cause_model or root_cause_columns"
+    else:
+        return None, "error: verdict must be \"fault\" or \"no_fault\""
+    sub = {"verdict": verdict, "root_cause_model": root_cause_model if verdict == "fault" else None,
+           "root_cause_columns": cols[:200]}
+    return sub, ("submitted: " + json.dumps(sub) + "\nYour edited models/*.sql files are collected from "
+                 "disk when you finish. You may submit again to change the verdict; the last submission counts.")
+
+
 class SubmitToolset(vf.Toolset[vf.ToolsetConfig, LineageState]):
     """The `submit(verdict, root_cause_model, root_cause_columns)` tool of the CLAUDE.md spec. It runs
     beside the agent (on the evaluator), not in the agent's sandbox, and only records the verdict:
@@ -34,21 +55,10 @@ class SubmitToolset(vf.Toolset[vf.ToolsetConfig, LineageState]):
         "no_fault", give neither. You may call it again; the last call counts."""
         st = self.state
         st.submit_calls += 1
-        cols = [c.strip() for c in (root_cause_columns or []) if isinstance(c, str) and c.strip()]
-        if verdict == "fault":
-            if not root_cause_model:
-                return "error: verdict \"fault\" needs root_cause_model (the model where the bug is) and root_cause_columns"
-            if st.model_names and root_cause_model not in st.model_names:
-                return f"error: no model named {root_cause_model!r} under models/"
-        elif verdict == "no_fault":
-            if root_cause_model or cols:
-                return "error: verdict \"no_fault\" takes no root_cause_model or root_cause_columns"
-        else:
-            return "error: verdict must be \"fault\" or \"no_fault\""
-        st.submission = {"verdict": verdict, "root_cause_model": root_cause_model if verdict == "fault" else None,
-                         "root_cause_columns": cols[:200]}
-        return ("submitted: " + json.dumps(st.submission) + "\nYour edited models/*.sql files are collected from "
-                "disk when you finish. You may submit again to change the verdict; the last submission counts.")
+        sub, message = check_submit(verdict, root_cause_model, root_cause_columns, st.model_names)
+        if sub is not None:
+            st.submission = sub
+        return message
 
 
 if __name__ == "__main__":
