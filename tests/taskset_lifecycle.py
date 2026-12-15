@@ -1,6 +1,6 @@
 """Run the verifiers task's lifecycle hooks on this machine, without Docker, a model or a sandbox.
 
-  python tests/taskset_lifecycle.py [--root DIR]      (Linux; verifiers does not import on Windows)
+  python tests/taskset_lifecycle.py [--root DIR] [--real]   (Linux; verifiers does not import on Windows)
 
 A fake runtime runs commands on the host. Each "sandbox" is a separate directory tree: the task's
 absolute paths (/work, /opt/lrl, ...) are pointed into it. For each scenario:
@@ -23,6 +23,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import lineagerl.env.taskset as T
+from lineagerl import real as REAL
 from lineagerl.generator.task import Settings, generate_task
 
 VENV = Path(sys.executable).parent.parent
@@ -89,7 +90,10 @@ SCENARIOS = [("gold", act_gold, 1.0), ("noop", act_noop, 0.0), ("scratch_file", 
 async def run_one(t: dict, tools: str, root: Path, act, label: str) -> dict:
     data = T.make_task_data(t, tools=tools, agent_user=False)
     task = T.LineageTask(data, T.LineageTaskConfig())
-    trace = SimpleNamespace(info={}, num_turns=4, stop_condition=None, is_truncated=False)
+    # the rollout state the submit tool shares with the task hooks (lineagerl/env/submit_tool.LineageState);
+    # the agent here submits with `lrl submit`, which still counts in tool mode
+    trace = SimpleNamespace(info={}, num_turns=4, stop_condition=None, is_truncated=False, nodes=[],
+                            state=SimpleNamespace(model_names=[], submission=None, submit_calls=0))
     rt = FakeRuntime()
     point_into(root / "solver")
     await task.setup(trace, rt)
@@ -121,8 +125,8 @@ async def run_one(t: dict, tools: str, root: Path, act, label: str) -> dict:
                 metrics=metrics, log_entries=len(trace.info["grading_log"]))
 
 
-async def main_async(root: Path) -> int:
-    cases = [
+async def main_async(root: Path, real: bool = False) -> int:
+    cases = [(REAL.make_task("shopify-r03"), "basic"), (REAL.make_task("quickbooks-fa01"), "lineage")] if real else [
         (generate_task(931, Settings(template="ecommerce", n_models=20, fault_type="unit_currency_mixup")), "basic"),
         (generate_task(932, Settings(template="saas_billing", n_models=20, fault_type="off_by_one_filter")), "lineage"),
         (generate_task(933, Settings(template="ad_spend", n_models=20, false_alarm=True)), "basic"),
@@ -144,8 +148,9 @@ async def main_async(root: Path) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="/tmp/lrl-lifecycle")
+    ap.add_argument("--real", action="store_true", help="two test_real tasks instead of generated ones")
     a = ap.parse_args()
-    return asyncio.run(main_async(Path(a.root)))
+    return asyncio.run(main_async(Path(a.root), a.real))
 
 
 if __name__ == "__main__":

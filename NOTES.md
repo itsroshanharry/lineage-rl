@@ -64,6 +64,14 @@ credit 0 on every one) and the 10 control submissions (the reference fix, plain 
 score 1.0. First failing check of the cheats: edit scope 47, root cause 18, false alarm 14, fixed on
 the hidden data 11. The cheat that had scored 1.0 (CASE by visible id) now fails on the hidden data.
 
+**End to end through the environment** (`tests/taskset_lifecycle.py --real`, Codespace): setup, the
+agent's `lrl` tools, finalize, then grading in a fresh tree: reference fix 1.0, no-op 0, a scratch file
+in the project 0 (edit scope), on `shopify-r03` and `quickbooks-fa01`. The test itself had gone stale
+when the submit tool was added (its fake trace had no rollout state or messages); fixed, and the
+generated-task cases pass again too.
+
+**Hub:** pushed as 0.0.8 (private), with `test_real` in the wheel.
+
 **Limits, recorded:** shallow (at most 2 layers), tiny sample data, several tasks sharing a root-cause
 model (bugs on different lines), public code that may be in pretraining data (the bugs are new), and the
 bug-type mix is what fits this code: no join-key, filter or fan-out bugs survived the scan.
