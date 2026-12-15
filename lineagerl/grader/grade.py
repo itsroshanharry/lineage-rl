@@ -210,6 +210,8 @@ def score(answer: dict, sub: dict | None, ws: dict, results: dict | None, cfg: G
     checks["1_root_cause"] = d["root_cause_correct"]
     if fault:
         mism, build_failed, tests_failing = {}, False, {}
+        # Tests that already fail on the clean project (real projects only; empty for every synthetic task)
+        known = set(answer.get("known_failing_tests") or [])
         for seed in GRADING_SEEDS:
             r = (results or {}).get(seed)
             if r is None:
@@ -221,8 +223,9 @@ def score(answer: dict, sub: dict | None, ws: dict, results: dict | None, cfg: G
                 mism[seed] = bad
             if r["run_errors"] or r["run_skipped"] or r["parse_error"] or r["timed_out"]:
                 build_failed = True
-            if r["failing_tests"] or r["test_errors"]:
-                tests_failing[seed] = r["failing_tests"] + [e["test"] for e in r["test_errors"]]
+            failing = [t for t in r["failing_tests"] + [e["test"] for e in r["test_errors"]] if t not in known]
+            if failing:
+                tests_failing[seed] = failing
         d.update(mismatched_tables=mism, build_failed=build_failed and results is not None,
                  failing_tests=tests_failing)
         checks["2_fixed_on_heldout"] = results is not None and not mism and not build_failed

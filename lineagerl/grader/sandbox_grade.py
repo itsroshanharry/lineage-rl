@@ -71,10 +71,11 @@ def hash_tables(proj: Path, tables: list[str], out: dict) -> None:
     import duckdb
 
     con = duckdb.connect(str(db), read_only=True)
-    present = {r[0] for r in con.execute(
-        "select table_name from information_schema.tables where table_schema = 'main'").fetchall()}
+    present = {(r[0], r[1]) for r in con.execute(
+        "select table_schema, table_name from information_schema.tables").fetchall()}
     for t in tables:
-        if t in present:
+        # a bare name is a table in schema `main` (the synthetic projects); `schema.name` is qualified (real projects)
+        if (tuple(t.split(".", 1)) if "." in t else ("main", t)) in present:
             out["hashes"][t] = table_hash(con, t)
     con.close()
 

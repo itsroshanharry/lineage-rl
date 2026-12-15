@@ -10,6 +10,6 @@ dbt_packages/
 .env
 .refs/
 CLAUDE.md
-data/
+/data/
 dist/
 outputs/

@@ -15,6 +15,7 @@ import sys
 import time
 from pathlib import Path
 
+from lineagerl import real as REAL
 from lineagerl.env.splits import manifest
 from lineagerl.generator.task import Settings, generate_task
 from lineagerl.grader import local as L
@@ -29,9 +30,9 @@ a = ap.parse_args()
 out = Path(a.out).resolve() / a.split
 tmp = out / "work"
 rows, bad = [], 0
-entries = manifest(a.split)["tasks"]
+entries = REAL.manifest()["tasks"] if a.split == REAL.SPLIT else manifest(a.split)["tasks"]
 for e in entries[: a.tasks or None]:
-    t = generate_task(e["task_seed"], Settings(**e["settings"]))
+    t = REAL.make_task(e["id"]) if a.split == REAL.SPLIT else generate_task(e["task_seed"], Settings(**e["settings"]))
     fault = t["answer"]["verdict"] == "fault"
     L.gold(t, tmp / "ws")
     g = L.grade_workspace(t, tmp / "ws", tmp / "grade", DBT, log_dir=out / "logs")

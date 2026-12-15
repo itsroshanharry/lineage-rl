@@ -28,6 +28,7 @@ from pathlib import Path
 
 import duckdb
 
+from lineagerl import real as REAL
 from lineagerl.generator.task import Settings, generate_task
 from lineagerl.grader import grade as G
 from lineagerl.grader import local as L
@@ -63,9 +64,12 @@ def clean_values(task: dict, tmp: Path, tables: list[str]) -> dict[str, tuple[li
     con = duckdb.connect(str(db), read_only=True)
     out = {}
     for t in tables:
-        cur = con.execute(f'select * from "{t}"')
+        # synthetic models are in schema main; a real project's models may live in other schemas
+        schema = con.execute("select table_schema from information_schema.tables where table_name = ? "
+                             "order by table_schema = 'main' desc limit 1", [t]).fetchone()[0]
+        cur = con.execute(f'select * from "{schema}"."{t}"')
         cols, rows = [d[0] for d in cur.description], cur.fetchall()  # fetch before the next query
-        types = [r[1] for r in con.execute(f"describe \"{t}\"").fetchall()]
+        types = [r[1] for r in con.execute(f'describe "{schema}"."{t}"').fetchall()]
         assert len(types) == len(cols) and rows, (t, cols, types)
         out[t] = (cols, rows, types)
     con.close()
@@ -365,7 +369,9 @@ def main() -> int:
     ap.add_argument("--ids", default="", help="with --split: only these task ids (comma-separated)")
     a = ap.parse_args()
     task_list = TASKS
-    if a.split:
+    if a.split == REAL.SPLIT:  # real-project tasks: rebuilt from their bundle, not generated
+        task_list = [(e["id"], None) for e in REAL.manifest()["tasks"] if not a.ids or e["id"] in a.ids.split(",")]
+    elif a.split:
         from lineagerl.env.splits import manifest
         task_list = [(e["task_seed"], Settings(**e["settings"])) for e in manifest(a.split)["tasks"]
                      if not a.ids or e["id"] in a.ids.split(",")]
@@ -373,7 +379,7 @@ def main() -> int:
     tmp = out / "work"
     rows = []
     for seed, s in task_list[: a.tasks]:
-        task = generate_task(seed, s)
+        task = REAL.make_task(seed) if s is None else generate_task(seed, s)
         print(f"# {task['id']} {task['answer']['verdict']} {task['answer'].get('fault_type')} "
               f"rc={task['answer']['root_cause_model']}", flush=True)
         tables = list(task["spec"]["marts"]) + ([task["answer"]["root_cause_model"]]

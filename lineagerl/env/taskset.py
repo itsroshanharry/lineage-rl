@@ -33,6 +33,7 @@ from typing import Any
 import verifiers.v1 as vf
 from verifiers.v1.configs.scoring import resolve_scoring
 
+from lineagerl import real as REAL
 from lineagerl.env import splits as SP
 from lineagerl.env.submit_tool import LineageState, SubmitToolset
 from lineagerl.generator.domains import HELDOUT_TEMPLATES, TRAIN_TEMPLATES
@@ -192,6 +193,13 @@ class LineageTask(vf.Task[LineageData, LineageState, LineageTaskConfig]):
     # ------------------------------------------------------------------ helpers
     def generated(self) -> dict:
         d = self.data
+        if REAL.is_real(d.settings):  # real-project task (test_real): rebuilt from its bundle, digest-checked
+            if d.generator_version != REAL.REAL_VERSION:
+                raise RuntimeError(f"task {d.id} was made by {d.generator_version}, this is {REAL.REAL_VERSION}")
+            t = REAL.make_task(d.settings["task"])
+            if files_digest(t["files"]) != d.answer["original_digest"]:
+                raise RuntimeError(f"task {d.id}: rebuilt files differ from the original (bundle drift)")
+            return t
         if d.generator_version != GENERATOR_VERSION:
             raise RuntimeError(f"task {d.id} was made by generator {d.generator_version}, this is {GENERATOR_VERSION}")
         t = _generated(d.task_seed, json.dumps(d.settings, sort_keys=True))
@@ -302,7 +310,10 @@ class LineageTask(vf.Task[LineageData, LineageState, LineageTaskConfig]):
             return
         await self._check_fresh(runtime)
         t = self.generated()
-        held = seed_files(self.data.settings["template"], self.data.answer["heldout_seed"])
+        if REAL.is_real(self.data.settings):
+            held = REAL.heldout_files(self.data.settings["project"])
+        else:
+            held = seed_files(self.data.settings["template"], self.data.answer["heldout_seed"])
         projects = G.grading_projects(t["files"], held, ws["model_edits"])
         entries = {f"{d}/{rel}": text.encode() for d, fs in projects.items() for rel, text in fs.items()}
         entries["sandbox_grade.py"], entries["canon.py"] = SANDBOX_GRADE, CANON
@@ -330,9 +341,11 @@ class LineageTask(vf.Task[LineageData, LineageState, LineageTaskConfig]):
                 raise RuntimeError("grading a fix needs the grading sandbox's runtime")
             await self._check_fresh(runtime)
             tables = ",".join(G.graded_tables(answer))
+            # real projects read their seeds through source(): dbt seed, run, test (see lineagerl/real)
+            mode = REAL.GRADE_MODE if REAL.is_real(self.data.settings) else "build"
             res = await runtime.run(["sh", "-c", f"cd {GRADE_DIR} && {PY} sandbox_grade.py --dbt {DBT} "
                                      f"--tables {shlex.quote(tables)} --timeout {self.config.grade_timeout} "
-                                     f"{GRADE_DIR}/visible {GRADE_DIR}/heldout"], {})
+                                     f"--mode {mode} {GRADE_DIR}/visible {GRADE_DIR}/heldout"], {})
             if res.exit_code != 0:
                 raise RuntimeError(f"grader fault (exit {res.exit_code}): {res.stdout[-2000:]} {res.stderr[-1500:]}")
             out = json.loads(res.stdout.strip().splitlines()[-1])["projects"]
@@ -394,7 +407,9 @@ class LineageTask(vf.Task[LineageData, LineageState, LineageTaskConfig]):
 class LineageTasksetConfig(vf.TasksetConfig):
     split: str = "train"
     """"train": generated on the fly, without end (bound it with -n). Fixed sets: "test_easy",
-    "test_medium", "test_hard" (in-distribution tiers) and "test" (held-out template and fault types).
+    "test_medium", "test_hard" (in-distribution tiers), "test" (held-out template and fault types),
+    "test_v2" (harder: compound faults, misleading evidence) and "test_real" (faults planted in real
+    open-source dbt projects; evaluation only).
     The settings below apply to "train" only; a fixed split's settings come from its manifest."""
     seed: int = 0
     """Base seed of the train stream."""
@@ -463,6 +478,9 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
             raise ValueError(f"taskset.tools must be one of {list(TOOLS_HELP)}")
         if c.task.submit not in SUBMIT_HELP:
             raise ValueError(f"taskset.task.submit must be one of {list(SUBMIT_HELP)}")
+        if c.split == REAL.SPLIT:
+            yield from self._load_real()
+            return
         if c.split in SP.FIXED_SPLITS:
             yield from self._load_fixed(c.split)
             return
@@ -500,6 +518,16 @@ class LineageTaskset(vf.Taskset[LineageTask, LineageTasksetConfig]):
             if t["answer"]["original_digest"] != e["digest"]:
                 raise ValueError(f"{split}/{e['id']}: regenerated task differs from the manifest (generator drift)")
             yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, split, c.image, c.task.submit), c.task)
+
+
+    def _load_real(self) -> Iterator[LineageTask]:
+        c, m = self.config, REAL.manifest()
+        if m["generator_version"] != REAL.REAL_VERSION:
+            raise ValueError(f"{REAL.SPLIT} was built as {m['generator_version']}, this is {REAL.REAL_VERSION}")
+        for e in SP.stratified(m["tasks"]):
+            t = REAL.make_task(e["id"])
+            yield LineageTask(make_task_data(t, c.tools, c.agent_user, c.task.prebuild, REAL.SPLIT, c.image,
+                                             c.task.submit), c.task)
 
 
 class LineageEnvConfig(vf.EnvConfig):

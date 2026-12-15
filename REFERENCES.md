@@ -46,8 +46,14 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
   source databases are `DBT_start_db.zip` (378 MB, 68 DuckDB files), downloaded with gdown from a
   Google Drive link in the
   [spider2-dbt README](https://github.com/xlang-ai/Spider2/tree/main/spider2-dbt). The repository is
-  MIT. No separate licence for the databases was found; that must be settled before redistributing
-  any data.
+  MIT ("Copyright (c) 2024 bird_sql"). No separate licence for the databases was found.
+- **Where the data really comes from (checked 2026-12-15):** the source tables in the `shopify001` and
+  `quickbooks001` databases are Fivetran's own integration-test seeds, with the same table names
+  (`shopify_order_data`, `invoice_data`, ...) and the same rows as the CSVs in Fivetran's repos
+  ([dbt_shopify_source seeds](https://github.com/fivetran/dbt_shopify_source/tree/main/integration_tests/seeds),
+  [dbt_quickbooks_source seeds](https://github.com/fivetran/dbt_quickbooks_source/tree/main/integration_tests/seeds)),
+  which are Apache-2.0. That settles redistribution: `test_real` ships them with the Apache-2.0 and MIT
+  notices.
 
 **ELT-Bench: An End-to-End Benchmark for Evaluating AI Agents on ELT Pipelines.**
 [arXiv 2504.04808](https://arxiv.org/abs/2504.04808) ·
@@ -69,7 +75,9 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
 - **Fivetran dbt packages** (all Apache-2.0):
   [dbt_salesforce](https://github.com/fivetran/dbt_salesforce),
   [dbt_stripe](https://github.com/fivetran/dbt_stripe),
-  [dbt_shopify](https://github.com/fivetran/dbt_shopify).
+  [dbt_shopify](https://github.com/fivetran/dbt_shopify),
+  [dbt_quickbooks](https://github.com/fivetran/dbt_quickbooks). `test_real` uses Shopify and QuickBooks,
+  through the Spider 2.0-DBT examples `shopify001` and `quickbooks001`.
 - **[dbt-labs/jaffle-shop](https://github.com/dbt-labs/jaffle-shop):** GitHub reports no licence, so
   it is not used.
 

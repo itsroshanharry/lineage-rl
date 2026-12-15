@@ -17,6 +17,7 @@ import tarfile
 import time
 from pathlib import Path
 
+from lineagerl import real as REAL
 from lineagerl.generator.task import seed_files
 from lineagerl.grader import grade as G
 
@@ -92,9 +93,13 @@ def grade_workspace(task: dict, workspace: Path, work: Path, dbt: str, cfg: G.Gr
     sub = G.parse_submission(ws.pop("submission_raw"))
     results = None
     if G.needs_build(answer, sub, ws):
-        held = seed_files(task["spec"]["settings"]["template"], task["spec"]["heldout_seed"])
+        settings = task["spec"]["settings"]
+        if REAL.is_real(settings):  # real-project task: held-out seeds from its bundle, dbt seed/run/test
+            held, mode = REAL.heldout_files(settings["project"]), REAL.GRADE_MODE
+        else:
+            held, mode = seed_files(settings["template"], task["spec"]["heldout_seed"]), "build"
         projects = G.grading_projects(files, held, ws["model_edits"])
-        results = run_sandbox_grade(projects, G.graded_tables(answer), work, dbt)
+        results = run_sandbox_grade(projects, G.graded_tables(answer), work, dbt, mode=mode)
     d = G.score(answer, sub, ws, results, cfg)
     d["grading_seconds"] = round(time.time() - t0, 2)
     d["build_seconds"] = {k: v.get("seconds") for k, v in (results or {}).items()}

@@ -145,6 +145,18 @@ def test_failing_test_fails_check3():
     assert d["checks"]["3_tests_pass"] is False and d["success"] == 0.0
 
 
+def test_known_failing_tests_ignored_but_new_ones_count():
+    """Real projects: tests that already fail on the clean project are recorded and ignored; any other
+    failing or erroring test still fails check 3."""
+    known = {**ANSWER, "known_failing_tests": ["unique_m_x"]}
+    old = {k: result(v["hashes"], failing_tests=["unique_m_x"]) for k, v in GOOD.items()}
+    assert G.score(known, SUB, edited(), old)["success"] == 1.0
+    new = {**old, "heldout": result(GOOD["heldout"]["hashes"], failing_tests=["unique_m_x"],
+                                    test_errors=[{"test": "not_null_m_y", "status": "error", "message": ""}])}
+    d = G.score(known, SUB, edited(), new)
+    assert d["checks"]["3_tests_pass"] is False and d["failing_tests"] == {"heldout": ["not_null_m_y"]}
+
+
 def test_build_error_fails():
     bad = {**GOOD, "heldout": result({"m": None, "stg_a": "h1:dd"}, run_errors=[{"model": "m", "message": "x"}])}
     d = G.score(ANSWER, SUB, edited(), bad)
