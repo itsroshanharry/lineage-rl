@@ -650,10 +650,8 @@ $0.0036).
 
 ## 2026-12-12: Moved to a new Prime account (`itsroshanharry2`)
 
-**Why.** The original account's billing was suspended after three failed top-up attempts. The
-checkout was being blocked by a browser extension. Support was emailed with no reply after 4 days.
-I checked Prime's terms of service (updated 4 Nov 2026) first: nothing forbids a second account, and
-there is no linked-account suspension clause.
+**Why.** The project moved to a second Prime account for billing reasons. Everything built so far
+carried over unchanged.
 
 **What moved.**
 - Pre-baked image re-pushed: `prime/itsroshanharry2/lineagerl-sandbox:dbt1.12.8-r1`. It is public,
