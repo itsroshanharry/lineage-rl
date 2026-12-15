@@ -2,6 +2,42 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-15: Free GPU probe on Colab: Qwen3-1.7B and Qwen3-4B on `test_easy` (10 tasks × 4)
+
+**Why Colab.** The Kaggle GPU queue took over 5 hours. Google's official Colab command-line tool
+(`google-colab-cli`) gives the free account a Tesla T4 (16 GB) with internet. The same driver as Kaggle
+runs there (`kaggle/driver.py`, configs in `colab/`): vLLM serves the model, and
+`lineagerl.train.local_agent` runs the attempts with the usual isolation (one user per attempt, network
+cut, grading as root on a fresh copy). Cost: $0.
+
+**Settings.** `test_easy`, first 10 tasks (all fault tasks), 4 attempts each, temperature 1.0,
+`max_tokens` 2048 per turn, 40 turns, basic tools.
+
+| Model | pass@1 | pass@4 | Tasks ever solved | Root cause right | Submitted |
+|---|---|---|---|---|---|
+| Qwen3-1.7B (thinking off) | 0.0 | 0.0 | 0 / 10 | 0.0 | 0.4 |
+| Qwen3-4B-Instruct-2507 | 0.075 | 0.3 | 3 / 10 | 0.175 | 0.725 |
+
+- **1.7B fails on the basics, not on the task's difficulty** (traces read): it read `models/*.sql`
+  when the files sit in subfolders and looped, sent edits whose text did not exist, named the symptom
+  table as the root cause, and often stopped without submitting.
+- **4B solves some:** a dropped COALESCE, a truncating cast and a wrong aggregation grain, one task
+  each. It never solved a wrong join key, a currency mix-up, a fan-out double count, an off-by-one
+  filter, a reversed CASE or a wrong fallback. Most failures name the wrong model.
+- **What this means for training:** on the easy tier the 4B gives a reward signal on 3 tasks of 10
+  (pass@4 0.3), plus partial credit for the right root cause (0.3 × 17.5%). The 1.7B gives none.
+
+**Infrastructure problems, all fixed, none counted against a model:**
+- The 4B did not start at a 32,768-token context: its KV cache needs 4.5 GiB and the T4 has 4.0 GiB
+  free. Rerun at 24,576.
+- A rerun on the same machine failed because the virtual environments already existed; the driver
+  now reuses them.
+- A helper file I left in the driver's folder (`inspect.py`) replaced Python's own `inspect` module,
+  and the runner crashed before any attempt. The driver now runs from its own empty folder.
+- Colab ended the first free session mid-run (most likely because the notebook kernel looked idle,
+  since all work went over ssh); the 1.7B summary had been read, but its trace files were lost. The
+  rerun used a new session with a keep-alive command every 10 minutes and finished.
+
 ## 2026-12-13: v2 solvability check (luna, 5 × 1) and a cost correction
 
 **Run.** Hosted eval `zsfzqdl5fcqayh1zvuhqw3uw` (approved): gpt-6-luna on the first 5 stratified
