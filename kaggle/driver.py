@@ -18,7 +18,7 @@ WHEEL_B64 = "__WHEEL_B64__"
 RUNNER_REQS = r'''__RUNNER_REQS__'''
 
 T0 = time.time()
-OUT = Path("/kaggle/working/results")
+OUT = Path(os.environ.get("LRL_OUT", "/kaggle/working/results"))  # Colab: LRL_OUT=/root/lrl/results
 RUNNER, TOOLS, VLLM = Path("/opt/lrl-runner"), Path("/opt/lrl-tools"), Path("/opt/vllm")
 ENV = {**os.environ, "UV_PYTHON_INSTALL_DIR": "/opt/uv-python", "HF_HOME": "/opt/hf", "UV_LINK_MODE": "copy"}
 
@@ -51,7 +51,7 @@ def setup():
         raise SystemExit("PREFLIGHT FAILED: " + "; ".join(problems))
     try:  # this script's own folder holds the wheel (and so the task seeds): keep it from the agent users
         here = Path(__file__).resolve().parent
-        if str(here) not in ("/", "/kaggle", "/kaggle/working"):
+        if str(here) not in ("/", "/kaggle", "/kaggle/working", "/content"):
             os.chmod(here, 0o700)
     except Exception as e:  # noqa: BLE001
         log("could not lock the script folder:", e)
@@ -66,13 +66,13 @@ def setup():
     os.chmod(RUNNER, 0o700)
     py = CONFIG["python"]
     # The agent's tools: dbt, duckdb, sqlglot (readable by the agent users).
-    sh(f"uv venv -q --python {py} {TOOLS}/venv && uv pip install -q --python {TOOLS}/venv/bin/python "
+    sh(f"uv venv -q --allow-existing --python {py} {TOOLS}/venv && uv pip install -q --python {TOOLS}/venv/bin/python "
        f"-r {TOOLS}/requirements.txt")
     # The runner: lineagerl + verifiers (root-only).
-    sh(f"uv venv -q --python {py} {RUNNER}/venv && uv pip install -q --python {RUNNER}/venv/bin/python "
+    sh(f"uv venv -q --allow-existing --python {py} {RUNNER}/venv && uv pip install -q --python {RUNNER}/venv/bin/python "
        f"-r {RUNNER}/requirements.txt && uv pip install -q --no-deps --python {RUNNER}/venv/bin/python {wheel}")
     # The model server.
-    sh(f"uv venv -q --python {py} {VLLM} && uv pip install -q --python {VLLM}/bin/python {CONFIG['vllm_spec']}")
+    sh(f"uv venv -q --allow-existing --python {py} {VLLM} && uv pip install -q --python {VLLM}/bin/python {CONFIG['vllm_spec']}")
     sh(f"chmod -R a+rX {TOOLS} /opt/uv-python; mkdir -p /opt/hf; chmod 700 /opt/hf")
     versions = sh(f"{VLLM}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'",
                   capture_output=True, text=True, check=False)
@@ -128,6 +128,10 @@ def run(model: dict, job: dict):
 
 
 def main():
+    # Run from an empty folder of our own: Python puts the working folder first on the import path, so a
+    # stray file there (an inspect.py left in /root/lrl once) would replace a standard module in every tool.
+    os.makedirs("/opt/lrl-cwd", exist_ok=True)
+    os.chdir("/opt/lrl-cwd")
     setup()
     for model in CONFIG["models"]:
         if time.time() - T0 > CONFIG["stop_after_s"]:
