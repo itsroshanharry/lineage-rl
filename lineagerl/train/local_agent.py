@@ -305,10 +305,12 @@ class Attempt:
 
 
 # ---------------------------------------------------------------------- the run
-async def one(m: Machine, slot: int, task, a, client, k: int, grade_lock: asyncio.Semaphore, cfg: LineageTaskConfig) -> dict:
+async def one(m: Machine, slot: int, task, a, client, k: int, grade_lock: asyncio.Semaphore, cfg: LineageTaskConfig,
+              attempt_cls: type = None) -> dict:
+    """One graded attempt. attempt_cls swaps the chat loop (lineagerl/train/grpo.py records token ids)."""
     t0 = time.time()
     gen = task.generated()
-    at = Attempt(m, slot, task, a, client, k)
+    at = (attempt_cls or Attempt)(m, slot, task, a, client, k)
     at.setup(gen)
     code, out = await at.run(["lrl", "build"], timeout=900)  # prebuild, as the hosted setup does
     if code != 0:

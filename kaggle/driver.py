@@ -127,13 +127,44 @@ def run(model: dict, job: dict):
     log(f"{out.name}: exit {r.returncode}")
 
 
+def train(t: dict):
+    """GRPO on this GPU (lineagerl/train/grpo.py), then optional evals of the base and the adapter."""
+    sh(f"uv pip install -q --python {VLLM}/bin/python {t.get('peft_spec', 'peft')}")
+    v = sh(f"{VLLM}/bin/python -c 'import peft, transformers; print(peft.__version__, transformers.__version__)'",
+           capture_output=True, text=True, check=False)
+    log("peft, transformers:", v.stdout.strip(), v.stderr[-300:])
+    (OUT / "versions-train.txt").write_text(v.stdout)
+    out = RUNNER / "out" / t["name"]
+    cmd = [f"{RUNNER}/venv/bin/python", "-m", "lineagerl.train.grpo", "--out", str(out)] + [
+        x for k, val in t["args"].items() for x in (f"--{k}", str(val))] + (["--resume"] if t.get("resume") else [])
+    log("$", " ".join(cmd))
+    r = subprocess.run(cmd, env=ENV, timeout=t.get("timeout", 10 * 3600))
+    shutil.copytree(out, OUT / out.name, dirs_exist_ok=True)
+    log(f"{out.name}: exit {r.returncode}")
+    adapter = out / "adapter-final"
+    if r.returncode != 0 or not t.get("evals"):
+        return
+    model = {"tag": t["name"] + "-eval", "id": t["args"].get("model", "Qwen/Qwen3-4B-Instruct-2507"),
+             "max_model_len": t["args"].get("max-model-len", 16384),
+             "extra_args": ["--enable-lora", "--max-lora-rank", str(t["args"].get("lora-r", 16)),
+                            "--lora-modules", f"policy={adapter}"] + t.get("eval_extra_args", [])}
+    proc = serve(model)
+    try:
+        for job in t["evals"]:
+            run({**model, "id": job.get("served", model["id"]), "tag": job["tag"]}, job)
+    finally:
+        stop(proc)
+
+
 def main():
     # Run from an empty folder of our own: Python puts the working folder first on the import path, so a
     # stray file there (an inspect.py left in /root/lrl once) would replace a standard module in every tool.
     os.makedirs("/opt/lrl-cwd", exist_ok=True)
     os.chdir("/opt/lrl-cwd")
     setup()
-    for model in CONFIG["models"]:
+    if CONFIG.get("train"):
+        train(CONFIG["train"])
+    for model in CONFIG.get("models", []):
         if time.time() - T0 > CONFIG["stop_after_s"]:
             log("time budget used up, skipping", model["tag"])
             continue

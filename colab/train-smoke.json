@@ -1,0 +1,31 @@
+{
+ "slug": "lineagerl-colab-train-smoke",
+ "owner": "itsroshanharry",
+ "title": "lineagerl-colab-train-smoke",
+ "uv_version": "0.13.8",
+ "python": "3.12",
+ "vllm_spec": "vllm==0.35.0",
+ "tp": 1,
+ "stop_after_s": 39600,
+ "train": {
+  "name": "train-smoke",
+  "peft_spec": "peft",
+  "args": {
+   "model": "Qwen/Qwen3-4B-Instruct-2507",
+   "steps": 2,
+   "tasks": 2,
+   "group": 4,
+   "tier": "easy",
+   "seed": 1,
+   "lr": 1e-05,
+   "max-tokens": 2048,
+   "max-turns": 40,
+   "max-model-len": 16384,
+   "concurrency": 4
+  },
+  "evals": [
+   {"name": "policy-smoke", "tag": "adapter", "served": "policy", "split": "test_easy", "n": 1, "k": 1,
+    "concurrency": 1, "max_tokens": 2048, "max_turns": 40}
+  ]
+ }
+}
