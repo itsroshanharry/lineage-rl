@@ -2,6 +2,58 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-15: GRPO runner for one free GPU, and a 2-step smoke test on Colab (cost $0)
+
+**Why not prime-rl or Prime's hosted training.** prime-rl is built for several large GPUs, and every
+hosted attempt would start two paid sandboxes. Training needs hundreds of attempts, and the wallet
+cannot pay for that. So training runs on the free Colab T4 (16 GB), with the local runner
+(`lineagerl/train/local_agent.py`: same tasks, prompt, tools, turn cap and grader, one Linux user per
+attempt, network cut).
+
+**Why not TRL's `environment_factory`.** I read the TRL docs (v1.20.0, `main` branch): it runs the
+tool loop itself, inside the trainer process. Our tools must run as separate unprivileged users with
+the network cut, and graded on a fresh copy, so they do not fit as in-process Python methods. The docs
+also mark it experimental, and they do not cover LoRA + colocated vLLM + environments together. Instead,
+a short runner of our own (`lineagerl/train/grpo.py`), about 300 lines, reuses the local runner as is.
+
+**How a step works** (`grpo.py`, `policy_update.py`, driver `train` mode, config `colab/train-smoke.json`):
+1. vLLM serves Qwen3-4B-Instruct-2507 (fp16) plus the latest LoRA adapter. The model tries new `train`
+   tasks (easy-tier settings, train seed 1, so disjoint from every test split), several attempts each.
+2. The conversation is kept as token ids: the prompt is rendered once with the chat template, the
+   model's sampled tokens are appended as they come, and tool results are appended in the template's
+   own format (found by comparing two renders, with a check that the template keeps the earlier part
+   unchanged). So training uses exactly the tokens the model produced, with no re-tokenizing.
+3. Advantage = reward minus the group's mean reward (no std division, no KL term). Groups where all
+   attempts scored the same are skipped.
+4. vLLM stops (the T4 cannot hold the model twice), and one optimizer step runs on the adapter: fp16
+   base, fp32 LoRA (r 16, alpha 32, all linear layers) and Adam state, a gradient scaler, gradient
+   checkpointing, and logits only at the positions the model sampled. Then vLLM restarts with the new
+   adapter.
+
+**Smoke test** (2 steps × 2 tasks × 4 attempts, lr 1e-5, max_tokens 2048 per turn, 40 turns, context
+16,384). Every part worked:
+
+| Step | Attempts | Errors | Mean reward | Groups with signal | Update |
+|---|---|---|---|---|---|
+| 0 | 8 | 0 | 0.375 (3 solved, all on `ecommerce-1000003`) | 1 of 2 | 4 rows, 6,116 sampled tokens, grad norm 0.098, peak 9.5 GB, 80 s |
+| 1 | 8 | 0 | 0.0 | 0 of 2 | skipped (nothing to learn from) |
+
+- The trained adapter then ran one `test_easy` task through the normal evaluation path (`local_agent`,
+  chat completions, model name `policy`); the vLLM log confirms the adapter was loaded. Not solved, as
+  expected from one attempt.
+- Timing: vLLM start 325 s the first time and 125 s after that; 8 attempts about 6–10 minutes; one
+  update 80 s. The whole smoke run took 40 minutes, including 4 minutes of setup.
+- Versions: vLLM 0.35.0, torch 2.14.0, transformers 5.25.1, peft 0.22.0.
+- Seen in the traces: on fault tasks the 4B often answers `no_fault` or never submits. That is what
+  training has to fix, and it is also why many groups carry no signal.
+
+**What a real run needs (not started).**
+- The Colab disk is lost when a session ends, so the adapter and optimizer state must be copied out
+  every few steps. `--resume` already continues from the last logged step.
+- Before/after must use the same set, harness and machine: the base model and the trained adapter on
+  `test_easy` (all 50 tasks, 2 attempts each). One vLLM can serve both. The 10 × 4 probe (pass@1 0.075)
+  is too small to compare against.
+
 ## 2026-12-15: First `test_real` baseline: qwen4-35b-a3b-flex, 30 tasks × 1 attempt
 
 **Plan, agreed before any run.** Run the cheap model first. Run gpt-6-luna only if qwen scores low,
