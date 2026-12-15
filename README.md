@@ -13,8 +13,8 @@ and edit nothing.
 Grading is deterministic. The agent's SQL is rebuilt in a fresh sandbox on a held-out data seed and
 compared by hash with the reference fix. No LLM judge is involved.
 
-> Status: the environment is built and on the Hub; model baselines are in progress. See
-> [`REPORT.md`](REPORT.md).
+> Status: the environment, audits and baselines are done (see [`REPORT.md`](REPORT.md)); a small-scale
+> training run is in progress.
 
 ## Leaderboard
 
