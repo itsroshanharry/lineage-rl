@@ -234,17 +234,41 @@ def csv_of(con, sql: str, path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def perturb(con, table: str, i: int, seed: int, tmp: Path, keep: float = 0.85, null_rate: float = 0.03) -> str:
-    """Held-out copy of one seed table (same rules as scripts/real_heldout.py), as CSV text."""
+# Ids in the held-out data are moved, the same way in every table (joins still match), so a submission that
+# hard-codes answers for the visible data's ids matches nothing there. A real project can keep one row per
+# entity (Shopify's `shop` table has one row) with the same id and the same text and yes/no values on both
+# datasets, and an audit cheat that CASEs the right values by visible id then passed the held-out check.
+ID = re.compile(r"(^id$|_id$)", re.I)
+ID_OFFSET = 1_000_003
+INTS = ("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "UTINYINT", "USMALLINT", "UINTEGER", "UBIGINT")
+
+
+def perturb(con, table: str, i: int, seed: int, tmp: Path, keep: float = 0.85, null_rate: float = 0.03,
+            flip_rate: float = 0.3) -> str:
+    """Held-out copy of one seed table, as CSV text: a seeded 85% of the rows; non-key numbers scaled x0.8-1.25
+    and 3% set to NULL; ids moved by ID_OFFSET (numbers, and text that is a number; other text ids get an `h`
+    prefix); 30% of yes/no values flipped."""
     con.execute(f'create or replace temp table h as select * from main."{table}"')
     con.execute(f"delete from h where (hash(rowid, '{seed}:{i}') % 10000) >= {int(keep * 10000)}")
     sets = []
     for c, ty in seed_types(con, table).items():
-        if KEY.search(c) or not ty.upper().startswith(NUMERIC):
+        T = ty.upper()
+        if ID.search(c):
+            if T.startswith(INTS):
+                sets.append(f'"{c}" = cast("{c}" + {ID_OFFSET} as {ty})')  # overflow raises: never silent
+            elif T.startswith("VARCHAR"):
+                sets.append(f'"{c}" = case when try_cast("{c}" as hugeint) is not null then '
+                            f'cast(try_cast("{c}" as hugeint) + {ID_OFFSET} as varchar) else \'h\' || "{c}" end')
             continue
-        f = f"(0.8 + 0.45 * ((hash(rowid, '{c}:f:{seed}') % 1000) / 1000.0))"
-        g = f"((hash(rowid, '{c}:n:{seed}') % 10000) < {int(null_rate * 10000)})"
-        sets.append(f'"{c}" = case when {g} then null else cast(round("{c}" * {f}, 2) as {ty}) end')
+        if KEY.search(c):
+            continue
+        if T == "BOOLEAN":
+            sets.append(f'"{c}" = case when (hash(rowid, \'{c}:b:{seed}\') % 1000) < {int(flip_rate * 1000)} '
+                        f'then not "{c}" else "{c}" end')
+        elif T.startswith(NUMERIC):
+            f = f"(0.8 + 0.45 * ((hash(rowid, '{c}:f:{seed}') % 1000) / 1000.0))"
+            g = f"((hash(rowid, '{c}:n:{seed}') % 10000) < {int(null_rate * 10000)})"
+            sets.append(f'"{c}" = case when {g} then null else cast(round("{c}" * {f}, 2) as {ty}) end')
     if sets:
         con.execute(f"update h set {', '.join(sets)}")
     return csv_of(con, "select * from h", tmp / f"h_{table}.csv")
@@ -396,7 +420,7 @@ def write_symptom(clean_db: Path, bad_db: Path, mart: str, rel: str, rng: random
 
 
 # ---------------------------------------------------------------------- scan
-def scan(name: str, out: Path, max_sites: int) -> None:
+def scan(name: str, out: Path, max_sites: int, sites_from: Path | None = None) -> None:
     base = out / name
     P = json.loads((base / "prepared.json").read_text())
     g = P["graph"]
@@ -417,6 +441,11 @@ def scan(name: str, out: Path, max_sites: int) -> None:
                 bad = op(line)
                 if bad is not None and _JINJA.findall(bad) == _JINJA.findall(line):
                     sites.append(dict(model=m, path=v["path"], line=i, fault_type=ft, faulty=bad, original=line))
+    if sites_from:  # re-check only the sites an earlier scan found viable (e.g. after the held-out data changed)
+        keep = {(r["path"], r["line"], r["fault_type"]) for r in json.loads(sites_from.read_text())
+                if r["outcome"] == "viable"}
+        sites = [x for x in sites if (x["path"], x["line"], x["fault_type"]) in keep]
+        assert len(sites) == len(keep), f"{len(keep) - len(sites)} earlier sites are gone from the project"
     if max_sites:
         rng = random.Random(0)
         rng.shuffle(sites)
@@ -493,15 +522,17 @@ def scan(name: str, out: Path, max_sites: int) -> None:
 
 # ---------------------------------------------------------------------- assemble
 def line_patch(clean: str, i: int, faulty_line: str) -> tuple[str, dict]:
-    """The faulty file and a patch whose contexts are whole lines around line i, unique in the faulty file."""
+    """The faulty file and a patch whose contexts are whole lines around line i: the faulty context unique in
+    the faulty file (the gold fix finds it there) and the fixed context unique in the clean file (the task is
+    built by finding it there)."""
     lines = clean.splitlines(keepends=True)
     bad_lines = lines[:i] + [faulty_line] + lines[i + 1:]
     bad = "".join(bad_lines)
     lo, hi = i, i + 1
-    while bad.count("".join(bad_lines[lo:hi])) != 1:
+    while bad.count("".join(bad_lines[lo:hi])) != 1 or clean.count("".join(lines[lo:hi])) != 1:
         lo, hi = max(0, lo - 1), min(len(lines), hi + 1)
     faulty_ctx, fixed_ctx = "".join(bad_lines[lo:hi]), "".join(lines[lo:hi])
-    assert bad.replace(faulty_ctx, fixed_ctx, 1) == clean
+    assert bad.replace(faulty_ctx, fixed_ctx, 1) == clean and clean.replace(fixed_ctx, faulty_ctx, 1) == bad
     return bad, dict(faulty_context=faulty_ctx, fixed_context=fixed_ctx)
 
 
@@ -632,6 +663,7 @@ def main() -> int:
     s.add_argument("name")
     s.add_argument("--out", type=Path, default=ROOT / "data" / "real_split")
     s.add_argument("--max-sites", type=int, default=0)
+    s.add_argument("--sites-from", type=Path, default=None, help="only the viable sites of this earlier scan.json")
     a = sub.add_parser("assemble")
     a.add_argument("names", nargs="+")
     a.add_argument("--out", type=Path, default=ROOT / "data" / "real_split")
@@ -641,7 +673,7 @@ def main() -> int:
     if x.cmd == "prepare":
         prepare(x.name, x.project.resolve(), x.pristine.resolve(), x.out.resolve())
     elif x.cmd == "scan":
-        scan(x.name, x.out.resolve(), x.max_sites)
+        scan(x.name, x.out.resolve(), x.max_sites, x.sites_from)
     else:
         assemble(x.names, x.out.resolve(), x.per_project, x.false_alarms)
     return 0
