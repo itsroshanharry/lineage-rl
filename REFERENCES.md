@@ -121,6 +121,24 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
   [sqlglot](https://github.com/tobymao/sqlglot) 30.40.0 (lineage cross-check and in-sandbox lineage
   tools), and [uv](https://github.com/astral-sh/uv).
 
+## Training on a free GPU
+
+- **TRL** (Hugging Face): docs for GRPO with environments
+  ([openenv / `environment_factory`](https://huggingface.co/docs/trl/main/en/openenv),
+  [GRPO trainer](https://huggingface.co/docs/trl/main/en/grpo_trainer),
+  [vLLM integration](https://huggingface.co/docs/trl/main/en/vllm_integration),
+  [releases](https://github.com/huggingface/trl/releases); read 2026-12-15, latest release v1.20.0).
+  Checked: `environment_factory` runs the agent's tools as Python methods inside the trainer process,
+  and is marked experimental; colocated vLLM is the documented single-GPU mode; LoRA with colocated
+  vLLM and environments together is not documented. Not used: our tools must run as separate locked-down
+  users and be graded on a fresh copy, so `lineagerl/train/grpo.py` is a short runner of our own that
+  reuses the local runner.
+- **vLLM** 0.35.0 (`/v1/completions` with token ids and `return_token_ids`, `/tokenize`, LoRA adapters
+  with `--enable-lora --lora-modules`) and **PEFT** 0.22.0 (LoRA). Versions are recorded in each run's
+  output.
+- **Google Colab CLI** (`google-colab-cli`): starts a free Tesla T4 session and runs commands on it
+  over ssh; used for the Colab probe and the training run.
+
 ## The owner's earlier work
 
 - **pycode-env:** `itsroshanharry/pycode-env` on the Prime Hub ·
