@@ -1,0 +1,2401 @@
+{
+ "generator_version": "real1",
+ "hash_version": "h1",
+ "n": 30,
+ "projects": [
+  "shopify",
+  "quickbooks"
+ ],
+ "split": "test_real",
+ "tasks": [
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__product__order_line_aggregates"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "quantity_net_refunds"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "e9395a9998928e49cb507e94",
+    "patch": {
+     "faulty": "order_lines.quantity - refunds_aggregated.quantity as quantity_net_refunds,",
+     "faulty_context": "        order_lines.quantity - refunds_aggregated.quantity as quantity_net_refunds,\n",
+     "fixed": "order_lines.quantity - coalesce(refunds_aggregated.quantity,0) as quantity_net_refunds,",
+     "fixed_context": "        order_lines.quantity - coalesce(refunds_aggregated.quantity,0) as quantity_net_refunds,\n",
+     "path": "models/shopify__order_lines.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_lines": "h1:6ea94a981f87f1373acc",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_lines": "h1:c74e62a32ca8a6f32141",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "shopify__order_lines",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__product__order_line_aggregates",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r00",
+   "index": 0,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__product__order_line_aggregates`, the row where product_id = 4505775 shows quantity_sold_net_refunds = \\N. The finance team is confident the correct value is 2."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "shopify__shop_metafields"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "reversed_case_branch",
+    "faulty_columns": [
+     "has_county_taxes"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "130358dd29b24063f5d7f21b",
+    "patch": {
+     "faulty": "case when county_taxes is null then county_taxes else false end as has_county_taxes,",
+     "faulty_context": "        case when county_taxes is null then county_taxes else false end as has_county_taxes,\n",
+     "fixed": "case when county_taxes is null then false else county_taxes end as has_county_taxes,",
+     "fixed_context": "        case when county_taxes is null then false else county_taxes end as has_county_taxes,\n",
+     "path": "models/staging/shopify_source/stg_shopify__shop.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e",
+      "main.stg_shopify__shop": "h1:7e72a5d1a95661927e92"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05",
+      "main.stg_shopify__shop": "h1:57899f242598043e98e7"
+     }
+    },
+    "root_cause_model": "stg_shopify__shop",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "shopify__shop_metafields",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r01",
+   "index": 1,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "reversed_case_branch",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `shopify__shop_metafields`, the row where shop_id = 689 shows has_county_taxes = false. The finance team is confident the correct value is true."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders"
+    ],
+    "depth": 0,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast",
+    "faulty_columns": [
+     "order_adjusted_total"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "5280be60e657161c3808aa50",
+    "patch": {
+     "faulty": "sum(cast(order_adjusted_total as integer)) as order_adjusted_total,",
+     "faulty_context": "        sum(cast(order_adjusted_total as integer)) as order_adjusted_total,\n",
+     "fixed": "sum(order_adjusted_total) as order_adjusted_total,",
+     "fixed_context": "        sum(order_adjusted_total) as order_adjusted_total,\n",
+     "path": "models/intermediate/int_shopify__daily_orders.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "int_shopify__daily_orders",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r02",
+   "index": 2,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "truncating_cast",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-11 shows order_adjusted_total = 3. The finance team is confident the correct value is 2.8."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders",
+     "shopify__order_metafields"
+    ],
+    "depth": 2,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "total_discounts"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "461c4e4229c3979dadeda077",
+    "patch": {
+     "faulty": "cast(total_discounts as integer) as total_discounts,",
+     "faulty_context": "        cast(total_discounts as integer) as total_discounts,\n",
+     "fixed": "total_discounts,",
+     "fixed_context": "        total_discounts,\n",
+     "path": "models/staging/shopify_source/stg_shopify__order.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order": "h1:34875bfa6d8f35b5960a",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order": "h1:1a940866391bebe2219c",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "stg_shopify__order",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "vague_report",
+    "verdict": "fault"
+   },
+   "id": "shopify-r03",
+   "index": 3,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:shopify"
+   },
+   "symptom": "A stakeholder reports: \"the total discounts in `int_shopify__daily_orders` looks about 7% too high compared with what we expected.\" Nobody has said which part of the pipeline is responsible."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "order_adjusted_total"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "2f402224660150235261d373",
+    "patch": {
+     "faulty": "+ order_adjustments_aggregates.order_adjustment_amount + coalesce(order_adjustments_aggregates.order_adjustment_tax_amount,0)",
+     "faulty_context": "            + order_adjustments_aggregates.order_adjustment_amount + coalesce(order_adjustments_aggregates.order_adjustment_tax_amount,0) \n",
+     "fixed": "+ coalesce(order_adjustments_aggregates.order_adjustment_amount,0) + coalesce(order_adjustments_aggregates.order_adjustment_tax_amount,0)",
+     "fixed_context": "            + coalesce(order_adjustments_aggregates.order_adjustment_amount,0) + coalesce(order_adjustments_aggregates.order_adjustment_tax_amount,0) \n",
+     "path": "models/shopify__orders.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__orders": "h1:d9ccf505082f0995e597",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__orders": "h1:0c7c1cef719e3bb4dcc8",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "shopify__orders",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r04",
+   "index": 4,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-09 shows order_adjusted_total = \\N. The finance team is confident the correct value is 9.18."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "shopify__shop_metafields"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "reversed_case_branch",
+    "faulty_columns": [
+     "is_google_apps_login_enabled"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "ce2709e87826d9d3b1869aa0",
+    "patch": {
+     "faulty": "case when google_apps_login_enabled is null then google_apps_login_enabled else false end as is_google_apps_login_enabled,",
+     "faulty_context": "        case when google_apps_login_enabled is null then google_apps_login_enabled else false end as is_google_apps_login_enabled,\n",
+     "fixed": "case when google_apps_login_enabled is null then false else google_apps_login_enabled end as is_google_apps_login_enabled,",
+     "fixed_context": "        case when google_apps_login_enabled is null then false else google_apps_login_enabled end as is_google_apps_login_enabled,\n",
+     "path": "models/staging/shopify_source/stg_shopify__shop.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e",
+      "main.stg_shopify__shop": "h1:7e72a5d1a95661927e92"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05",
+      "main.stg_shopify__shop": "h1:57899f242598043e98e7"
+     }
+    },
+    "root_cause_model": "stg_shopify__shop",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "shopify__shop_metafields",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r05",
+   "index": 5,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "reversed_case_branch",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `shopify__shop_metafields`, the row where shop_id = 689 shows is_google_apps_login_enabled = \\N. The finance team is confident the correct value is false."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders"
+    ],
+    "depth": 0,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast",
+    "faulty_columns": [
+     "total_discounts"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "106c5bd47557a82a5d1d8d12",
+    "patch": {
+     "faulty": "sum(cast(total_discounts as integer)) as total_discounts,",
+     "faulty_context": "        sum(cast(total_discounts as integer)) as total_discounts,\n",
+     "fixed": "sum(total_discounts) as total_discounts,",
+     "fixed_context": "        sum(total_discounts) as total_discounts,\n",
+     "path": "models/intermediate/int_shopify__daily_orders.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "int_shopify__daily_orders",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r06",
+   "index": 6,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "truncating_cast",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-11 shows total_discounts = 3. The finance team is confident the correct value is 2.8."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders",
+     "shopify__order_metafields"
+    ],
+    "depth": 2,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "total_price"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "ad745e25edf5f25527f3fbc2",
+    "patch": {
+     "faulty": "cast(total_price as integer) as total_price,",
+     "faulty_context": "        cast(total_price as integer) as total_price,\n",
+     "fixed": "total_price,",
+     "fixed_context": "        total_price,\n",
+     "path": "models/staging/shopify_source/stg_shopify__order.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order": "h1:34875bfa6d8f35b5960a",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order": "h1:1a940866391bebe2219c",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "stg_shopify__order",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r07",
+   "index": 7,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-11 shows order_adjusted_total = 3. The finance team is confident the correct value is 2.8."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "order_adjusted_total"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "f62e63c6cc7d007c8a3852a9",
+    "patch": {
+     "faulty": "- refund_aggregates.refund_subtotal - coalesce(refund_aggregates.refund_total_tax,0)) as order_adjusted_total,",
+     "faulty_context": "            - refund_aggregates.refund_subtotal - coalesce(refund_aggregates.refund_total_tax,0)) as order_adjusted_total,\n",
+     "fixed": "- coalesce(refund_aggregates.refund_subtotal,0) - coalesce(refund_aggregates.refund_total_tax,0)) as order_adjusted_total,",
+     "fixed_context": "            - coalesce(refund_aggregates.refund_subtotal,0) - coalesce(refund_aggregates.refund_total_tax,0)) as order_adjusted_total,\n",
+     "path": "models/shopify__orders.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__orders": "h1:d9ccf505082f0995e597",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__orders": "h1:0c7c1cef719e3bb4dcc8",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "shopify__orders",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r08",
+   "index": 8,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-09 shows avg_order_value = \\N. The finance team is confident the correct value is 4.59."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders"
+    ],
+    "depth": 0,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "reversed_case_branch",
+    "faulty_columns": [
+     "count_orders_with_discounts"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "32ee72cfe283000c257b19d9",
+    "patch": {
+     "faulty": "sum(case when count_discount_codes_applied > 0 then 0 else 1 end) as count_orders_with_discounts,",
+     "faulty_context": "        sum(case when count_discount_codes_applied > 0 then 0 else 1 end) as count_orders_with_discounts,\n",
+     "fixed": "sum(case when count_discount_codes_applied > 0 then 1 else 0 end) as count_orders_with_discounts,",
+     "fixed_context": "        sum(case when count_discount_codes_applied > 0 then 1 else 0 end) as count_orders_with_discounts,\n",
+     "path": "models/intermediate/int_shopify__daily_orders.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "int_shopify__daily_orders",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r09",
+   "index": 9,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "reversed_case_branch",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-09 shows count_orders_with_discounts = 2. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "shopify__customer_metafields"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "total_spent"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "80b5c36da8fd40cfdf5b558f",
+    "patch": {
+     "faulty": "cast(total_spent as integer) as total_spent,",
+     "faulty_context": "        cast(total_spent as integer) as total_spent,\n",
+     "fixed": "total_spent,",
+     "fixed_context": "        total_spent,\n",
+     "path": "models/staging/shopify_source/stg_shopify__customer.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__customer": "h1:5eaa3626e906e170d5e7",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__customer": "h1:6e9853894d441fa6e072",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "stg_shopify__customer",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "shopify__customer_metafields",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r10",
+   "index": 10,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `shopify__customer_metafields`, the row where customer_id = 60876641 shows total_spent = 3. The finance team is confident the correct value is 2.8."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "shipping_discount_amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "e327a86146db54e4df7318b2",
+    "patch": {
+     "faulty": "discount_aggregates.shipping_discount_amount as shipping_discount_amount,",
+     "faulty_context": "        discount_aggregates.shipping_discount_amount as shipping_discount_amount,\n",
+     "fixed": "coalesce(discount_aggregates.shipping_discount_amount, 0) as shipping_discount_amount,",
+     "fixed_context": "        coalesce(discount_aggregates.shipping_discount_amount, 0) as shipping_discount_amount,\n",
+     "path": "models/shopify__orders.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__orders": "h1:d9ccf505082f0995e597",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__orders": "h1:0c7c1cef719e3bb4dcc8",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "shopify__orders",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r11",
+   "index": 11,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-09 shows shipping_discount_amount = \\N. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders"
+    ],
+    "depth": 0,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "reversed_case_branch",
+    "faulty_columns": [
+     "count_orders_with_refunds"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "7bcded80357841e45fd3f281",
+    "patch": {
+     "faulty": "sum(case when refund_subtotal > 0 then 0 else 1 end) as count_orders_with_refunds,",
+     "faulty_context": "        sum(case when refund_subtotal > 0 then 0 else 1 end) as count_orders_with_refunds,\n",
+     "fixed": "sum(case when refund_subtotal > 0 then 1 else 0 end) as count_orders_with_refunds,",
+     "fixed_context": "        sum(case when refund_subtotal > 0 then 1 else 0 end) as count_orders_with_refunds,\n",
+     "path": "models/intermediate/int_shopify__daily_orders.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "int_shopify__daily_orders",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r12",
+   "index": 12,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "reversed_case_branch",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-09 shows count_orders_with_refunds = 2. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "shopify__order_metafields"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "total_line_items_price"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "ed20b12acaa0c17e4194d4bf",
+    "patch": {
+     "faulty": "cast(total_line_items_price as integer) as total_line_items_price,",
+     "faulty_context": "        cast(total_line_items_price as integer) as total_line_items_price,\n",
+     "fixed": "total_line_items_price,",
+     "fixed_context": "        total_line_items_price,\n",
+     "path": "models/staging/shopify_source/stg_shopify__order.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order": "h1:34875bfa6d8f35b5960a",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order": "h1:1a940866391bebe2219c",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "stg_shopify__order",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "shopify__order_metafields",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r13",
+   "index": 13,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `shopify__order_metafields`, the row where order_id = 8602081 shows total_line_items_price = 6. The finance team is confident the correct value is 5.6."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__daily_orders"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "percentage_calc_discount_amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [
+     "unique_combination_of_columns_int_shopify__emails__order_aggregates_None",
+     "unique_combination_of_columns_shopify__customers__order_aggregates_None",
+     "unique_combination_of_columns_stg_shopify__product_variant_None"
+    ],
+    "minimal_patch_lines": 2,
+    "original_digest": "70ca01401c305302c448fcf3",
+    "patch": {
+     "faulty": "discount_aggregates.percentage_calc_discount_amount as percentage_calc_discount_amount,",
+     "faulty_context": "        discount_aggregates.percentage_calc_discount_amount as percentage_calc_discount_amount,\n",
+     "fixed": "coalesce(discount_aggregates.percentage_calc_discount_amount, 0) as percentage_calc_discount_amount,",
+     "fixed_context": "        coalesce(discount_aggregates.percentage_calc_discount_amount, 0) as percentage_calc_discount_amount,\n",
+     "path": "models/shopify__orders.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_shopify__customer_email_rollup": "h1:9152ae8539962d68c514",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:21be467f56fbab29036d",
+      "main.int_shopify__daily_fulfillment": "h1:d0222c02d26fb271eb9b",
+      "main.int_shopify__daily_orders": "h1:a927be2f1a3773e8d565",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:56914c9b8f1049739386",
+      "main.int_shopify__products_with_aggregates": "h1:6114b269816ede8aab6a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:92dcb5a5da6cb5f01524",
+      "main.shopify__customer_metafields": "h1:5eaa3626e906e170d5e7",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:b9de614a17b41414162b",
+      "main.shopify__orders": "h1:d9ccf505082f0995e597",
+      "main.shopify__product_image_metafields": "h1:1807793503f9536c2c10",
+      "main.shopify__product_metafields": "h1:3545b736679a6978a7c8",
+      "main.shopify__product_variant_metafields": "h1:01be6a2da04a3c3cb08e",
+      "main.shopify__shop_metafields": "h1:7e72a5d1a95661927e92",
+      "main.stg_shopify__discount_code": "h1:524c5752960e2ea2afce",
+      "main.stg_shopify__order_note_attribute": "h1:0bdcf0dcb88350cb1c73",
+      "main.stg_shopify__price_rule": "h1:2a8c1f909b0da2537c2e"
+     },
+     "visible": {
+      "main.int_shopify__customer_email_rollup": "h1:07ef67d74751ae2b91b7",
+      "main.int_shopify__daily_abandoned_checkouts": "h1:950cff49300253812181",
+      "main.int_shopify__daily_fulfillment": "h1:3dbf062ed1d80c6ce8b2",
+      "main.int_shopify__daily_orders": "h1:4b24473baca2be84893f",
+      "main.int_shopify__discounts__abandoned_checkouts": "h1:01f71920e9b17f62cd43",
+      "main.int_shopify__discounts__order_aggregates": "h1:b7f19d3721c7dbe048d3",
+      "main.int_shopify__product__order_line_aggregates": "h1:786ceaa35bc423db29ba",
+      "main.int_shopify__products_with_aggregates": "h1:78f7b8c9f6abb9c0844a",
+      "main.shopify__calendar": "h1:1259fa834187f68169e4",
+      "main.shopify__collection_metafields": "h1:9c50e51e6995d6dfb3ad",
+      "main.shopify__customer_metafields": "h1:6e9853894d441fa6e072",
+      "main.shopify__inventory_levels": "h1:0c42c81a31a8df855255",
+      "main.shopify__order_metafields": "h1:7ac7c0e7236e918b59c4",
+      "main.shopify__orders": "h1:0c7c1cef719e3bb4dcc8",
+      "main.shopify__product_image_metafields": "h1:1b054c4321c0b7dca3fb",
+      "main.shopify__product_metafields": "h1:31f662045daf5cbb24d1",
+      "main.shopify__product_variant_metafields": "h1:256f475bb9b1c94b46e6",
+      "main.shopify__shop_metafields": "h1:57899f242598043e98e7",
+      "main.stg_shopify__discount_code": "h1:2c770cb4120efcfc29f0",
+      "main.stg_shopify__order_note_attribute": "h1:6d6e39879753e1120590",
+      "main.stg_shopify__price_rule": "h1:a7985928583d5fecaa05"
+     }
+    },
+    "root_cause_model": "shopify__orders",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_shopify__daily_orders",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "shopify-r14",
+   "index": 14,
+   "project": "shopify",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__daily_orders`, the row where date_day = 2020-09-09 shows percentage_calc_discount_amount = \\N. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__products_with_aggregates",
+     "shopify__product_metafields"
+    ],
+    "depth": null,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_type": null,
+    "faulty_columns": [],
+    "hash_version": "h1",
+    "minimal_patch_lines": 0,
+    "original_digest": "ba2458b69b5a6394a9d14ef0",
+    "patch": null,
+    "reference_hashes": {
+     "heldout": {},
+     "visible": {}
+    },
+    "root_cause_model": null,
+    "root_cause_region": null,
+    "shift": {
+     "dropped_row": 1,
+     "seed": "seeds/shopify_product_data.csv"
+    },
+    "suspects": [],
+    "symptom_model": "int_shopify__products_with_aggregates",
+    "symptom_style_used": "wrong_value",
+    "verdict": "no_fault"
+   },
+   "id": "shopify-fa00",
+   "index": 15,
+   "project": "shopify",
+   "seed_overrides": {
+    "seeds/shopify_product_data.csv": "id,title,handle,product_type,vendor,created_at,updated_at,published_at,published_scope,_fivetran_deleted,_fivetran_synced\n4526236,327ea22d0f91783418e519cb45a4a3e9,129181bbc087330e216a6a4d7939f00b,ec3bb3dd6e9d1f348a040ee7b45f1a72,13aea892c8de2d62f2608c6191cfab1f,2020-03-04 05:04:32,2020-09-10 15:06:03,2020-03-04 05:04:32,web,false,2020-09-11 00:14:07.989\n4505775,c6c6fea8419b94103b0b05d64a5bab10,f0a656254aca08bf40181226ac13418c,fdb42fcb90ecd31c015932ffcd313014,57403999f78b01b3fd325ba256eafe94,2020-02-14 02:09:59,2020-09-11 21:21:21,2020-02-14 02:09:59,global,false,2020-09-12 00:14:11.721\n"
+   },
+   "settings": {
+    "fault_type": null,
+    "template": "real:shopify"
+   },
+   "symptom": "In mart `int_shopify__products_with_aggregates`, the row where product_id = 4506451 is missing, but it should be there."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_shopify__product__order_line_aggregates"
+    ],
+    "depth": null,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_type": null,
+    "faulty_columns": [],
+    "hash_version": "h1",
+    "minimal_patch_lines": 0,
+    "original_digest": "a8926ce80ba6758fb1282bf3",
+    "patch": null,
+    "reference_hashes": {
+     "heldout": {},
+     "visible": {}
+    },
+    "root_cause_model": null,
+    "root_cause_region": null,
+    "shift": {
+     "dropped_row": 1,
+     "seed": "seeds/shopify_order_line_data.csv"
+    },
+    "suspects": [],
+    "symptom_model": "int_shopify__product__order_line_aggregates",
+    "symptom_style_used": "vague_report",
+    "verdict": "no_fault"
+   },
+   "id": "shopify-fa01",
+   "index": 16,
+   "project": "shopify",
+   "seed_overrides": {
+    "seeds/shopify_order_line_data.csv": "order_id,id,product_id,variant_id,name,title,vendor,price,quantity,grams,sku,fulfillable_quantity,fulfillment_service,gift_card,requires_shipping,taxable,index,total_discount,pre_tax_price,fulfillment_status,_fivetran_synced\n2669516,5699758,4506451,3181487,1fccbdc6ac5f6edabf76e56eb0460019,1fccbdc6ac5f6edabf76e56eb0460019,13aea892c8de2d62f2608c6191cfab1f,2.8,1,0,198369004c95b2b35f480f9691b14178,0,manual,false,true,false,1,0,,fulfilled,2020-09-11 00:14:33.767\n2674098,5708321,4505775,3181247,74c574cc1e545fef2beeaf9bbb148fcc,74c574cc1e545fef2beeaf9bbb148fcc,57403999f78b01b3fd325ba256eafe94,2.8,2,0,b988b358c81b47d3e438c99bfb1c4ee1,2,manual,false,true,false,1,0,,,2020-09-12 00:15:10.199\n"
+   },
+   "settings": {
+    "fault_type": null,
+    "template": "real:shopify"
+   },
+   "symptom": "A stakeholder reports: \"the total quantity sold in `int_shopify__product__order_line_aggregates` looks about 25% too low compared with what we expected.\" Nobody has said which part of the pipeline is responsible."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "quickbooks__ap_ar_enhanced"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "total_current_payment"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "4e5dde9568fdeb37fa16b652",
+    "patch": {
+     "faulty": "sum(bill_payment_lines.amount) as total_current_payment,",
+     "faulty_context": "        sum(bill_payment_lines.amount) as total_current_payment,\n",
+     "fixed": "sum(coalesce(bill_payment_lines.amount, 0)) as total_current_payment,",
+     "fixed_context": "        sum(coalesce(bill_payment_lines.amount, 0)) as total_current_payment,\n",
+     "path": "models/intermediate/int_quickbooks__bill_join.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_join": "h1:9858b78db4951bf2a18d",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_join": "h1:a598c75995e28f1c219a",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__bill_join",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "quickbooks__ap_ar_enhanced",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r00",
+   "index": 17,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `quickbooks__ap_ar_enhanced`, the row where transaction_id = 398 shows total_current_payment = \\N. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_quickbooks__payment_double_entry"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "total_amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "a9d1fcb0614d87de7df7841e",
+    "patch": {
+     "faulty": "cast(total_amount as integer) as total_amount,",
+     "faulty_context": "        cast(total_amount as integer) as total_amount,\n",
+     "fixed": "total_amount,",
+     "fixed_context": "        total_amount,\n",
+     "path": "models/staging/quickbooks_source/stg_quickbooks__payment.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de",
+      "main.stg_quickbooks__payment": "h1:09da3a296c8b78ad7d06"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5",
+      "main.stg_quickbooks__payment": "h1:b6025aa5ab9b11760a8b"
+     }
+    },
+    "root_cause_model": "stg_quickbooks__payment",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_quickbooks__payment_double_entry",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r01",
+   "index": 18,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `int_quickbooks__payment_double_entry`, the row where transaction_id = 5936 and transaction_type = credit shows amount = 8324. The finance team is confident the correct value is 8324.1."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "quickbooks__ap_ar_enhanced"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "total_current_converted_payment"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "ad8824f11380805e67b93a7f",
+    "patch": {
+     "faulty": "sum(bill_payment_lines.amount * coalesce(bill_payments.exchange_rate, 1)) as total_current_converted_payment",
+     "faulty_context": "        sum(bill_payment_lines.amount * coalesce(bill_payments.exchange_rate, 1)) as total_current_converted_payment\n",
+     "fixed": "sum(coalesce(bill_payment_lines.amount, 0) * coalesce(bill_payments.exchange_rate, 1)) as total_current_converted_payment",
+     "fixed_context": "        sum(coalesce(bill_payment_lines.amount, 0) * coalesce(bill_payments.exchange_rate, 1)) as total_current_converted_payment\n",
+     "path": "models/intermediate/int_quickbooks__bill_join.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_join": "h1:9858b78db4951bf2a18d",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_join": "h1:a598c75995e28f1c219a",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__bill_join",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "quickbooks__ap_ar_enhanced",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r02",
+   "index": 19,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `quickbooks__ap_ar_enhanced`, the row where transaction_id = 397 shows total_current_converted_payment = \\N. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_quickbooks__payment_double_entry"
+    ],
+    "depth": 0,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "eb15f09d0673980f6876f896",
+    "patch": {
+     "faulty": "cast(amount as integer) as amount,",
+     "faulty_context": "        customer_id,\n        cast(null as {{ dbt.type_string() }}) as vendor_id,\n        cast(amount as integer) as amount,\n        converted_amount,\n        deposit_to_account_id as account_id,\n",
+     "fixed": "amount,",
+     "fixed_context": "        customer_id,\n        cast(null as {{ dbt.type_string() }}) as vendor_id,\n        amount,\n        converted_amount,\n        deposit_to_account_id as account_id,\n",
+     "path": "models/double_entry_transactions/int_quickbooks__payment_double_entry.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__payment_double_entry",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_quickbooks__payment_double_entry",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r03",
+   "index": 20,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `int_quickbooks__payment_double_entry`, the row where transaction_id = 16541 and transaction_type = debit shows amount = 15702. The finance team is confident the correct value is 15702.37."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "quickbooks__ap_ar_enhanced"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "estimate_total_amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "f80bd47f35b3e1577def48e1",
+    "patch": {
+     "faulty": "estimates.total_amount as estimate_total_amount,",
+     "faulty_context": "        estimates.total_amount as estimate_total_amount,\n",
+     "fixed": "coalesce(estimates.total_amount, 0) as estimate_total_amount,",
+     "fixed_context": "        coalesce(estimates.total_amount, 0) as estimate_total_amount,\n",
+     "path": "models/intermediate/int_quickbooks__invoice_join.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__invoice_join": "h1:ef3b83a00967107e954b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__invoice_join": "h1:7d03b763c947921b0d47",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__invoice_join",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "quickbooks__ap_ar_enhanced",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r04",
+   "index": 21,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `quickbooks__ap_ar_enhanced`, the row where transaction_id = 40113 shows estimate_total_amount = \\N. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_quickbooks__payment_double_entry"
+    ],
+    "depth": 0,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "converted_amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "82417144dc839dfc55513709",
+    "patch": {
+     "faulty": "cast(converted_amount as integer) as converted_amount,",
+     "faulty_context": "        amount,\n        cast(converted_amount as integer) as converted_amount,\n        deposit_to_account_id as account_id,\n",
+     "fixed": "converted_amount,",
+     "fixed_context": "        amount,\n        converted_amount,\n        deposit_to_account_id as account_id,\n",
+     "path": "models/double_entry_transactions/int_quickbooks__payment_double_entry.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__payment_double_entry",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_quickbooks__payment_double_entry",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r05",
+   "index": 22,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `int_quickbooks__payment_double_entry`, the row where transaction_id = 20997 and transaction_type = debit shows converted_amount = 403. The finance team is confident the correct value is 403.25."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "quickbooks__ap_ar_enhanced"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "estimate_total_converted_amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "9c7749240b7ac2724f7af41d",
+    "patch": {
+     "faulty": "estimates.total_amount * coalesce(estimates.exchange_rate, 1) as estimate_total_converted_amount,",
+     "faulty_context": "        estimates.total_amount * coalesce(estimates.exchange_rate, 1) as estimate_total_converted_amount,\n",
+     "fixed": "coalesce(estimates.total_amount, 0) * coalesce(estimates.exchange_rate, 1) as estimate_total_converted_amount,",
+     "fixed_context": "        coalesce(estimates.total_amount, 0) * coalesce(estimates.exchange_rate, 1) as estimate_total_converted_amount,\n",
+     "path": "models/intermediate/int_quickbooks__invoice_join.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__invoice_join": "h1:ef3b83a00967107e954b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__invoice_join": "h1:7d03b763c947921b0d47",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__invoice_join",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "quickbooks__ap_ar_enhanced",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r06",
+   "index": 23,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `quickbooks__ap_ar_enhanced`, the row where transaction_id = 40113 shows estimate_total_converted_amount = \\N. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_quickbooks__payment_double_entry"
+    ],
+    "depth": 0,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "b5adde693796547e8196e531",
+    "patch": {
+     "faulty": "cast(amount as integer) as amount,",
+     "faulty_context": "        customer_id,\n        cast(null as {{ dbt.type_string() }}) as vendor_id,\n        cast(amount as integer) as amount,\n        converted_amount,\n        coalesce(receivable_account_id, ar_accounts.account_id) as account_id,\n",
+     "fixed": "amount,",
+     "fixed_context": "        customer_id,\n        cast(null as {{ dbt.type_string() }}) as vendor_id,\n        amount,\n        converted_amount,\n        coalesce(receivable_account_id, ar_accounts.account_id) as account_id,\n",
+     "path": "models/double_entry_transactions/int_quickbooks__payment_double_entry.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__payment_double_entry",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_quickbooks__payment_double_entry",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r07",
+   "index": 24,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `int_quickbooks__payment_double_entry`, the row where transaction_id = 20997 and transaction_type = credit shows amount = 403. The finance team is confident the correct value is 403.25."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "quickbooks__ap_ar_enhanced"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "total_current_payment"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "871c869a848c07db9697fd4e",
+    "patch": {
+     "faulty": "sum(payment_lines_payment.amount) as total_current_payment,",
+     "faulty_context": "        sum(payment_lines_payment.amount) as total_current_payment,\n",
+     "fixed": "sum(coalesce(payment_lines_payment.amount, 0)) as total_current_payment,",
+     "fixed_context": "        sum(coalesce(payment_lines_payment.amount, 0)) as total_current_payment,\n",
+     "path": "models/intermediate/int_quickbooks__invoice_join.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__invoice_join": "h1:ef3b83a00967107e954b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__invoice_join": "h1:7d03b763c947921b0d47",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__invoice_join",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "quickbooks__ap_ar_enhanced",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r08",
+   "index": 25,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `quickbooks__ap_ar_enhanced`, the row where transaction_id = 40113 shows total_current_payment = \\N. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_quickbooks__payment_double_entry"
+    ],
+    "depth": 0,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "truncating_cast_staging",
+    "faulty_columns": [
+     "converted_amount"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "2944f71e89a0ed072c95dd50",
+    "patch": {
+     "faulty": "cast(converted_amount as integer) as converted_amount,",
+     "faulty_context": "        amount,\n        cast(converted_amount as integer) as converted_amount,\n        coalesce(receivable_account_id, ar_accounts.account_id) as account_id,\n",
+     "fixed": "converted_amount,",
+     "fixed_context": "        amount,\n        converted_amount,\n        coalesce(receivable_account_id, ar_accounts.account_id) as account_id,\n",
+     "path": "models/double_entry_transactions/int_quickbooks__payment_double_entry.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__payment_double_entry",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "int_quickbooks__payment_double_entry",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r09",
+   "index": 26,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "truncating_cast_staging",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `int_quickbooks__payment_double_entry`, the row where transaction_id = 20997 and transaction_type = credit shows converted_amount = 403. The finance team is confident the correct value is 403.25."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "quickbooks__ap_ar_enhanced"
+    ],
+    "depth": 1,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_note": "",
+    "fault_type": "dropped_coalesce",
+    "faulty_columns": [
+     "total_current_converted_payment"
+    ],
+    "hash_version": "h1",
+    "known_failing_tests": [],
+    "minimal_patch_lines": 2,
+    "original_digest": "efa310c7fa4ba74f423ffec7",
+    "patch": {
+     "faulty": "sum(payment_lines_payment.amount * coalesce(payments.exchange_rate, 1)) as total_current_converted_payment",
+     "faulty_context": "        sum(payment_lines_payment.amount * coalesce(payments.exchange_rate, 1)) as total_current_converted_payment\n",
+     "fixed": "sum(coalesce(payment_lines_payment.amount, 0) * coalesce(payments.exchange_rate, 1)) as total_current_converted_payment",
+     "fixed_context": "        sum(coalesce(payment_lines_payment.amount, 0) * coalesce(payments.exchange_rate, 1)) as total_current_converted_payment\n",
+     "path": "models/intermediate/int_quickbooks__invoice_join.sql"
+    },
+    "reference_hashes": {
+     "heldout": {
+      "main.int_quickbooks__bill_double_entry": "h1:41bbb078555a987e3ce5",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:6009157caaf9b5f70f50",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:73a16aed5af128d475cc",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__invoice_join": "h1:ef3b83a00967107e954b",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:9182c5d64f483a923b3d",
+      "main.int_quickbooks__payment_double_entry": "h1:bdf66138c1becb592915",
+      "main.int_quickbooks__purchase_double_entry": "h1:9c9bd0e4bb626c76fede",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:59d9237efa024563f70c",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:f0533eadd53eacf3dbfb",
+      "main.quickbooks__ap_ar_enhanced": "h1:657292acc2b23add7c80",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:65e4b315d51a8da862de"
+     },
+     "visible": {
+      "main.int_quickbooks__bill_double_entry": "h1:31b2ecfc2f6e5c1792a9",
+      "main.int_quickbooks__bill_payment_double_entry": "h1:aee09625ccca67fd6a43",
+      "main.int_quickbooks__credit_memo_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__deposit_double_entry": "h1:8244021b4f2a0423d496",
+      "main.int_quickbooks__invoice_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__invoice_join": "h1:7d03b763c947921b0d47",
+      "main.int_quickbooks__journal_entry_double_entry": "h1:8f52820a6193fa4a0d2a",
+      "main.int_quickbooks__payment_double_entry": "h1:5f18a221e893f3bacddd",
+      "main.int_quickbooks__purchase_double_entry": "h1:d3e9230ca8f5e16f1cbc",
+      "main.int_quickbooks__refund_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__sales_receipt_double_entry": "h1:ca032793fa4afa3d948b",
+      "main.int_quickbooks__transfer_double_entry": "h1:28837c2dd354974bd477",
+      "main.int_quickbooks__vendor_credit_double_entry": "h1:d0644a5492ef69501b90",
+      "main.quickbooks__ap_ar_enhanced": "h1:7e24ec01865150efd516",
+      "main.quickbooks__expenses_sales_enhanced": "h1:375fb14cc61c873a533b",
+      "main.stg_quickbooks__estimate_line": "h1:730f48de136e7afd69e5"
+     }
+    },
+    "root_cause_model": "int_quickbooks__invoice_join",
+    "root_cause_region": "real",
+    "suspects": [],
+    "symptom_model": "quickbooks__ap_ar_enhanced",
+    "symptom_style_used": "wrong_value",
+    "verdict": "fault"
+   },
+   "id": "quickbooks-r10",
+   "index": 27,
+   "project": "quickbooks",
+   "settings": {
+    "fault_type": "dropped_coalesce",
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `quickbooks__ap_ar_enhanced`, the row where transaction_id = 40113 shows total_current_converted_payment = \\N. The finance team is confident the correct value is 0."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_quickbooks__vendor_credit_double_entry"
+    ],
+    "depth": null,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_type": null,
+    "faulty_columns": [],
+    "hash_version": "h1",
+    "minimal_patch_lines": 0,
+    "original_digest": "5ed1a96ed0f676b080fe5240",
+    "patch": null,
+    "reference_hashes": {
+     "heldout": {},
+     "visible": {}
+    },
+    "root_cause_model": null,
+    "root_cause_region": null,
+    "shift": {
+     "dropped_row": 2,
+     "seed": "seeds/vendor_credit_line_data.csv"
+    },
+    "suspects": [],
+    "symptom_model": "int_quickbooks__vendor_credit_double_entry",
+    "symptom_style_used": "wrong_value",
+    "verdict": "no_fault"
+   },
+   "id": "quickbooks-fa00",
+   "index": 28,
+   "project": "quickbooks",
+   "seed_overrides": {
+    "seeds/vendor_credit_line_data.csv": "index,vendor_credit_id,_fivetran_synced,account_expense_account_id,account_expense_billable_status,account_expense_class_id,account_expense_customer_id,account_expense_tax_amount,account_expense_tax_code_id,amount,description,item_expense_billable_status,item_expense_class_id,item_expense_customer_id,item_expense_item_id,item_expense_quantity,item_expense_tax_code_id,item_expense_unit_price,private_note\n0,61,2020-07-13 19:16:59,49,15937541ca23d45a66ca60ea1657c699,,,,NON,800,24a27691bc26242c25060e9f49547618,,,,,,,,\n"
+   },
+   "settings": {
+    "fault_type": null,
+    "template": "real:quickbooks"
+   },
+   "symptom": "In mart `int_quickbooks__vendor_credit_double_entry`, the row where transaction_id = 62 and account_id = 37 is missing, but it should be there."
+  },
+  {
+   "answer": {
+    "changed_marts": [
+     "int_quickbooks__purchase_double_entry"
+    ],
+    "depth": null,
+    "distractors": [],
+    "failing_tests": [],
+    "fault_type": null,
+    "faulty_columns": [],
+    "hash_version": "h1",
+    "minimal_patch_lines": 0,
+    "original_digest": "acf844db55a6e80428241837",
+    "patch": null,
+    "reference_hashes": {
+     "heldout": {},
+     "visible": {}
+    },
+    "root_cause_model": null,
+    "root_cause_region": null,
+    "shift": {
+     "dropped_row": 5,
+     "seed": "seeds/purchase_line_data.csv"
+    },
+    "suspects": [],
+    "symptom_model": "int_quickbooks__purchase_double_entry",
+    "symptom_style_used": "vague_report",
+    "verdict": "no_fault"
+   },
+   "id": "quickbooks-fa01",
+   "index": 29,
+   "project": "quickbooks",
+   "seed_overrides": {
+    "seeds/purchase_line_data.csv": "index,purchase_id,_fivetran_synced,account_expense_account_id,account_expense_billable_status,account_expense_class_id,account_expense_customer_id,account_expense_tax_amount,account_expense_tax_code_id,amount,description,item_expense_billable_status,item_expense_class_id,item_expense_customer_id,item_expense_item_id,item_expense_quantity,item_expense_tax_code_id,item_expense_unit_price\n0,107,2020-10-15 14:17:06,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,77,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n0,101,2020-10-15 14:32:25,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,12,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n0,103,2020-10-15 14:32:25,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,32,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n0,232,2020-11-06 01:32:07,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,33,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n0,372,2020-12-05 03:02:15,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,36,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n0,190,2020-11-06 01:32:07,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,39,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n0,340,2020-12-05 02:47:01,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,56,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n0,342,2020-12-05 02:47:01,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,62,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n0,350,2020-12-05 02:47:01,3,15937541ca23d45a66ca60ea1657c699,,,,7624ad70a400ab16bed0602ac396f02b,21,b1b73c20e3b5ad9eb21aad036a3baf45,,,,,,,\n"
+   },
+   "settings": {
+    "fault_type": null,
+    "template": "real:quickbooks"
+   },
+   "symptom": "A stakeholder reports: \"the total amount in `int_quickbooks__purchase_double_entry` looks about 10% too low compared with what we expected.\" Nobody has said which part of the pipeline is responsible."
+  }
+ ]
+}

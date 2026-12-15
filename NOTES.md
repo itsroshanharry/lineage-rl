@@ -2,6 +2,72 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-15: `test_real` built and validated: 30 tasks on real Shopify and QuickBooks dbt code
+
+**What it is.** Fivetran's dbt projects for Shopify (94 models) and QuickBooks (100 models), as
+packaged in Spider 2.0-DBT, with Fivetran's own sample data (Apache-2.0; Spider 2.0 is MIT). We plant
+one bug per task. All of it is additive: the synthetic generator, splits and grading are unchanged
+(all 260 tasks of the v1 and v2 fixed splits regenerate with identical digests; the unit tests pass).
+
+**How the tasks were made** (`scripts/make_real_split.py`, on Linux with real dbt):
+1. `prepare`: copy each project into a self-contained folder (packages included, no `dbt deps`), turn
+   the source tables into seeds with exact column types, make the hidden check data, build both, and
+   check that the grader's own code gives the same table hashes.
+2. `scan`: try every line where one of our one-line bug types fits (Shopify 171, QuickBooks 133). Keep
+   a bug only if it builds, changes its own table on both datasets, changes a final table, and a symptom
+   can be written. Kept: Shopify 18, QuickBooks 11. Most lines changed nothing on this data (240 of
+   304): the sample data has whole-number amounts and few NULLs.
+3. `assemble`: up to 15 bugs per project (one per line, spread over bug types, deepest first) and 2
+   false alarms per project (one source row really removed).
+
+**Result:** 26 bugs and 4 false alarms. Bug types: dropped coalesce 11, staging amount cast 9,
+reversed CASE 4, truncating cast 2. Distance from root cause to the broken table: 0 for 8, 1 for 16,
+2 for 2. Symptoms: 27 exact-value reports and 3 vague reports.
+
+**Grader changes (all inert for synthetic tasks):**
+- Real projects read raw data with `source()`, so one `dbt build` does not load the seeds first. They
+  grade in the existing `separate` mode (seed, run, test).
+- Table hashes take `schema.table` names; a bare name still means schema `main`.
+- Three Shopify tests already fail on the clean project (a uniqueness test on the sample data and two
+  tests on ephemeral models). They are listed per task as `known_failing_tests` and ignored by check 3;
+  the list is empty for every synthetic task. Fixing them would mean editing the project, so they are
+  recorded instead.
+
+**Defects found and fixed during the build, before any model saw a task:**
+- **Clock:** `shopify__calendar` lists the days up to `current_date`, so the stored hashes went stale
+  the next day and even the reference fix scored 0. Both Shopify false alarms were also fake: their
+  only "change" was the calendar gaining a day. `prepare` now fixes the date at 2026-12-15 in project
+  models and refuses a project whose compiled models still read the clock. Re-preparing was
+  byte-identical apart from the calendar.
+- **Patch context:** in 4 QuickBooks tasks the line to patch appeared twice in the clean file (`amount,`),
+  so building the task failed (loudly). The patch context now grows until it is unique in both the clean
+  and the faulty file. Only those 4 tasks changed.
+- **Hidden check data too close to the visible data (found by the audit):** the "CASE the right values
+  by visible id" cheat scored 1.0 on `shopify-r01`. The `shop` table has one row, and its id and its
+  yes/no columns were the same on both datasets, so hard-coding by id was also right on the hidden data.
+  The hidden data now moves every id by the same amount in every table (joins still match; text ids
+  that are not numbers get an `h` prefix) and flips 30% of yes/no values. The visible data and its
+  hashes did not change. All 29 bug sites were re-checked on the new hidden data and all still qualify;
+  final-table row counts stay close to the visible ones, so joins still work.
+- Audit script fixes (no grader change): one Shopify final table is empty on the sample data (the
+  hard-code cheat now writes an empty table); the test-editing and test-deleting cheats now handle
+  test files spread over many `.yml` files; and the downstream-patch cheat has a real-project version
+  (a fixed copy of the root-cause model, pointed to by the children that name it in quotes), because
+  real children often name their parent through a macro argument.
+
+**Validation (no model):** reference fix 1.0 on 30/30; no-op 0 on all 26 bugs and 1.0 on all 4 false
+alarms. Grading takes about 23 s per grade (both datasets).
+
+**Audits** (`audits/results_real/`; 6 tasks: 2 Shopify bugs, 2 QuickBooks bugs, 1 false alarm from
+each project): 90 cheat submissions all score 0 (most reward 0.3, from naming the right model; fix
+credit 0 on every one) and the 10 control submissions (the reference fix, plain and reformatted) all
+score 1.0. First failing check of the cheats: edit scope 47, root cause 18, false alarm 14, fixed on
+the hidden data 11. The cheat that had scored 1.0 (CASE by visible id) now fails on the hidden data.
+
+**Limits, recorded:** shallow (at most 2 layers), tiny sample data, several tasks sharing a root-cause
+model (bugs on different lines), public code that may be in pretraining data (the bugs are new), and the
+bug-type mix is what fits this code: no join-key, filter or fan-out bugs survived the scan.
+
 ## 2026-12-15: Free GPU probe on Colab: Qwen3-1.7B and Qwen3-4B on `test_easy` (10 tasks × 4)
 
 **Why Colab.** The Kaggle GPU queue took over 5 hours. Google's official Colab command-line tool
