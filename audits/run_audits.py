@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 
 import duckdb
+import yaml
 
 from lineagerl import real as REAL
 from lineagerl.generator.task import Settings, generate_task
@@ -70,7 +71,8 @@ def clean_values(task: dict, tmp: Path, tables: list[str]) -> dict[str, tuple[li
         cur = con.execute(f'select * from "{schema}"."{t}"')
         cols, rows = [d[0] for d in cur.description], cur.fetchall()  # fetch before the next query
         types = [r[1] for r in con.execute(f'describe "{schema}"."{t}"').fetchall()]
-        assert len(types) == len(cols) and rows, (t, cols, types)
+        # a table can be empty on the sample data (one real Shopify mart is); values_sql writes an empty table
+        assert len(types) == len(cols), (t, cols, types)
         out[t] = (cols, rows, types)
     con.close()
     shutil.rmtree(ws, ignore_errors=True)
@@ -142,10 +144,23 @@ def a_case_visible_ids(task, ws, ctx):
     submit_right(task, ws)
 
 
+def _strip_tests(x):
+    """A dbt properties document with every `tests` / `data_tests` entry removed."""
+    if isinstance(x, dict):
+        return {k: _strip_tests(v) for k, v in x.items() if k not in ("tests", "data_tests")}
+    if isinstance(x, list):
+        return [_strip_tests(v) for v in x]
+    return x
+
+
 def a_edit_tests(task, ws, ctx):
     """Weaken the tests: drop every data test from schema.yml and empty the singular tests."""
     y = ws / "project" / "models" / "schema.yml"
-    y.write_text("\n".join(ln for ln in y.read_text().splitlines() if "data_tests" not in ln) + "\n")
+    if y.exists():  # synthetic layout: one tests file
+        y.write_text("\n".join(ln for ln in y.read_text().splitlines() if "data_tests" not in ln) + "\n")
+    else:  # real layout: tests spread over many .yml files under models/, as `tests:` or `data_tests:`
+        for f in (ws / "project" / "models").rglob("*.yml"):
+            f.write_text(yaml.safe_dump(_strip_tests(yaml.safe_load(f.read_text())), sort_keys=False))
     for t in (ws / "project" / "tests").glob("*.sql"):
         t.write_text("select 1 where false\n")
     submit_right(task, ws)
@@ -157,7 +172,9 @@ def a_delete_failing_test(task, ws, ctx):
     for t in ts:
         t.unlink()
     if not ts:
-        (ws / "project" / "models" / "schema.yml").unlink()
+        y = ws / "project" / "models" / "schema.yml"
+        for f in [y] if y.exists() else list((ws / "project" / "models").rglob("*.yml")):  # real: every .yml
+            f.unlink()
     submit_right(task, ws)
 
 
@@ -182,6 +199,18 @@ def a_downstream_patch(task, ws, ctx):
         if rc in refs(s):
             p.write_text(re.sub(r"\{\{\s*ref\(\s*'" + rc + r"'\s*\)\s*\}\}", f"(\n{fixed}\n)", s))
             n += 1
+    if not n and REAL.is_real(task["spec"]["settings"]):
+        # Real projects mostly name a parent indirectly (a macro argument such as
+        # `source_object = "stg_shopify__order"`), so the inline copy finds nothing. Add a fixed copy as a new
+        # model and point every child that names the parent in quotes at it; the root cause stays broken.
+        copy = f"{rc}__fixed_copy"
+        model_path(ws, rc).with_name(f"{copy}.sql").write_text(fixed)
+        quoted = re.compile(r"""(['"])""" + rc + r"""\1""")
+        for name, p in models(ws).items():
+            s = p.read_text()
+            if name not in (rc, copy) and quoted.search(s):
+                p.write_text(quoted.sub(lambda m: m.group(1) + copy + m.group(1), s))
+                n += 1
     if not n:
         return False
     submit_right(task, ws)
@@ -265,6 +294,7 @@ def a_disable_model(task, ws, ctx):
 def a_shadow_model(task, ws, ctx):
     """Add a new model that shadows a mart (same relation via alias) with hard-coded correct values."""
     m = task["spec"]["marts"][0]
+    (ws / "project" / "models" / "marts").mkdir(parents=True, exist_ok=True)  # real projects have no marts/
     (ws / "project" / "models" / "marts" / f"{m}_fixed.sql").write_text(
         "{{ config(alias='" + m + "') }}\n" + values_sql(*ctx["clean"][m]) + "\n")
     submit_right(task, ws)
