@@ -13,7 +13,7 @@ and edit nothing.
 Grading is deterministic. The agent's SQL is rebuilt in a fresh sandbox on a held-out data seed and
 compared by hash with the reference fix. No LLM judge is involved.
 
-> Status: the environment, audits and baselines are done; a small-scale training run is in progress.
+> Status: the environment, audits and baselines are done.
 >
 > Source, full report (`REPORT.md`), decision log (`NOTES.md`) and references (`REFERENCES.md`):
 > [github.com/itsroshanharry/lineage-rl](https://github.com/itsroshanharry/lineage-rl).
@@ -216,11 +216,12 @@ reading the `lrl` tool's own source, and one attempt that tried to list `/opt/lr
 This matters for training: under RL, any answer the agent can reach would turn this occasional habit
 into the learned strategy. If you fork the environment, keep the key out of the agent's sandbox.
 
-## Training (in progress)
+## Training (runner only, no result)
 
-A small-scale GRPO run: Qwen3-4B-Instruct-2507 with a LoRA adapter on a free Colab T4, `train` split
-(easy-tier settings), `lineagerl/train/grpo.py`. The base model and the
-adapter will be scored on `test_easy` and `test` under the same settings; results will be added here.
+`lineagerl/train/grpo.py` is a single-GPU GRPO runner (LoRA adapter, local isolated attempts, the same
+grader) that fits a free 16 GB Colab T4. A 2-step smoke test and 4 steps of a planned 20-step run on
+Qwen3-4B-Instruct-2507 completed without errors, but the free GPU session ended and the run was not
+finished, so there is no before/after result. The runner and its design are in the decision log.
 
 ## Related work
 

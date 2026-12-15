@@ -2,6 +2,32 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-15: Main training run stopped after 4 steps; no before/after result
+
+**Run** (`colab/train-main.json`): Qwen3-4B-Instruct-2507, LoRA r 16, lr 2e-5, 4 `train` tasks × 4
+attempts per step, 20 steps planned, then the base model and the adapter scored side by side on
+`test_easy` (50 × 2) and `test` (60 × 1).
+
+| Step | Mean reward | Solved | Groups with signal | Trained on |
+|---|---|---|---|---|
+| 0 | 0.19 | 3 / 16 | 1 of 4 | 4 |
+| 1 | 0.02 | 0 / 16 | 1 of 4 | 4 |
+| 2 | 0.27 | 4 / 16 | 1 of 4 | 4 |
+| 3 | 0.04 | 0 / 16 | 2 of 4 | 8 |
+
+- 64 attempts, 0 errors; peak GPU memory in the updates under 10 GB. Each step took about 20–25
+  minutes, including a 2–3 minute vLLM restart.
+- Step rewards move with which tasks were drawn, not with training: four steps say nothing about
+  learning, and none is claimed.
+- **Why it stopped.** Colab ended the free session during step 4 (about 1 h 50 min in, 2.5 h of GPU
+  that day with the smoke test), and new T4 requests returned HTTP 503. A checkpoint after step 2
+  (adapter, optimizer, logs, traces) is kept outside the repo.
+- **Decision (owner):** stop here instead of waiting hours for free GPU time. The project stands
+  without a training result: the runner is in the repo, the smoke test and these steps show it works
+  end to end, and the README says plainly that there is no before/after number.
+- **What a finished run would need:** about 8 GPU hours in all (20 steps plus the four scoring runs),
+  so a few free sessions with `--resume`, or a paid GPU.
+
 ## 2026-12-15: Hub environment public; the Hub copy holds only the environment (0.0.10)
 
 - The owner made `itsroshanharry2/lineage-rl` public on the Hub, and the GitHub repo is public.
