@@ -137,7 +137,7 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
   with `--enable-lora --lora-modules`) and **PEFT** 0.22.0 (LoRA). Versions are recorded in each run's
   output.
 - **Google Colab CLI** (`google-colab-cli`): starts a free Tesla T4 session and runs commands on it
-  over ssh; used for the Colab probe and the training run.
+  over ssh; used for the Colab probe and the training runner's smoke test and unfinished run.
 
 ## The owner's earlier work
 
