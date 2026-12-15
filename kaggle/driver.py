@@ -137,12 +137,16 @@ def train(t: dict):
     out = RUNNER / "out" / t["name"]
     cmd = [f"{RUNNER}/venv/bin/python", "-m", "lineagerl.train.grpo", "--out", str(out)] + [
         x for k, val in t["args"].items() for x in (f"--{k}", str(val))] + (["--resume"] if t.get("resume") else [])
-    log("$", " ".join(cmd))
-    r = subprocess.run(cmd, env=ENV, timeout=t.get("timeout", 10 * 3600))
-    shutil.copytree(out, OUT / out.name, dirs_exist_ok=True)
-    log(f"{out.name}: exit {r.returncode}")
+    if t.get("skip_train"):  # an eval-only session: the adapter was restored into `out` beforehand
+        log("skip_train: evaluating the restored adapter")
+        rc = 0
+    else:
+        log("$", " ".join(cmd))
+        rc = subprocess.run(cmd, env=ENV, timeout=t.get("timeout", 10 * 3600)).returncode
+        shutil.copytree(out, OUT / out.name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("adapter-[0-9]*"))
+        log(f"{out.name}: exit {rc}")
     adapter = out / "adapter-final"
-    if r.returncode != 0 or not t.get("evals"):
+    if rc != 0 or not t.get("evals"):
         return
     model = {"tag": t["name"] + "-eval", "id": t["args"].get("model", "Qwen/Qwen3-4B-Instruct-2507"),
              "max_model_len": t["args"].get("max-model-len", 16384),
