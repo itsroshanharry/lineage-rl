@@ -2,6 +2,49 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-15: First `test_real` baseline: qwen4-35b-a3b-flex, 30 tasks × 1 attempt
+
+**Plan, agreed before any run.** Run the cheap model first. Run gpt-6-luna only if qwen scores low,
+because only a low score leaves open whether the tasks are unfair or the model is weak. A high score
+already shows that the tasks can be solved.
+
+**Runs** (Hub 0.0.8, `{"temperature": 1.0, "max_tokens": 8192, "reasoning_effort": "low"}`, 40 turns;
+the sampling args were confirmed in the raw traces):
+- **Probe** `a8vqo6r6kfvzm53cnenil3r1`, 3 × 1, -c 3. This was the first time real tasks were graded
+  on Prime's hosted machines (the three-step build: seed, run, test). Result: 3/3 solved, 0 errors,
+  $0.0015 per attempt.
+- **Full** `eyjm1m0nq6gj7t2fieo4pey6`, 30 × 1, -c 8. 0 errors, 0 sandboxes left over.
+
+**Results.**
+
+| | Solved | Note |
+|---|---|---|
+| Bugs (26) | **25 (0.96, bootstrap 95% [0.88, 1.00])** | Root cause right in all 25. The miss, `quickbooks-r04` (dropped_coalesce), hit the 40-turn cap without submitting |
+| False alarms (4) | **1** (`quickbooks-fa00`) | The other 3 hit the turn cap without ever saying `no_fault` |
+
+- By bug type: dropped_coalesce 10/11, truncating_cast_staging 9/9, reversed_case_branch 4/4,
+  truncating_cast 2/2.
+- Mean 20.3 turns per attempt.
+- **Compared with generated tasks (same model):** test_medium 0.85, test_hard 0.83, false alarms
+  0/8. Real bugs come out easier, which fits how shallow they are (0–2 steps). False alarms stay
+  this model's weak spot.
+
+**Leak check (a high score, so looked for).** Tool-call commands in all 30 attempts were matched for
+paths outside `/work/project`.
+- 7 attempts searched the disk for another copy of the code (`find / -name ...`): quickbooks-r02,
+  r04, fa00, fa01, shopify-r00, fa00, fa01.
+- They found only the project's own dbt `target/` copies (which hold the same faulty code) and the
+  seed CSVs. Nothing outside the project held clean code or answers.
+- shopify-fa00 also read `/opt/lrl/lrl.py` and its config. That is the agent's own command-line
+  tool, not the grader.
+- Of the 7: 3 succeeded, 4 failed. The isolation held, the same as in the synthetic runs.
+
+**Decision: gpt-6-luna not run.** qwen's 0.96 on bugs answers "can these tasks be solved?" One false
+alarm was also solved. Kept as planned, and no task was changed after seeing the score.
+
+**Cost.** Inference $0.0044 (probe) + $0.068 (full) = $0.072. Wallet $4.68 → $4.61 ($0.07 with
+sandboxes; checked again after the run for late billing).
+
 ## 2026-12-15: `test_real` built and validated: 30 tasks on real Shopify and QuickBooks dbt code
 
 **What it is.** Fivetran's dbt projects for Shopify (94 models) and QuickBooks (100 models), as
