@@ -13,8 +13,10 @@ and edit nothing.
 Grading is deterministic. The agent's SQL is rebuilt in a fresh sandbox on a held-out data seed and
 compared by hash with the reference fix. No LLM judge is involved.
 
-> Status: the environment, audits and baselines are done (see [`REPORT.md`](REPORT.md)); a small-scale
-> training run is in progress.
+> Status: the environment, audits and baselines are done; a small-scale training run is in progress.
+>
+> Source, full report (`REPORT.md`), decision log (`NOTES.md`) and references (`REFERENCES.md`):
+> [github.com/itsroshanharry/lineage-rl](https://github.com/itsroshanharry/lineage-rl).
 
 ## Leaderboard
 
@@ -33,8 +35,7 @@ compared by hash with the reference fix. No LLM judge is involved.
 - Only luna answers a false alarm correctly. The others "fix" something or run out of turns.
 - gemini-2.5-flash-lite lost 2 attempts to provider errors, hence k = 3.
 
-Confidence intervals are task-level bootstraps. Settings, paired results and costs:
-[`REPORT.md`](REPORT.md).
+Confidence intervals are task-level bootstraps. Settings, paired results and costs are in `REPORT.md`.
 
 ## Running it
 
@@ -52,7 +53,7 @@ vf-run lineage-rl -m <model> -n 20 --env.taskset.split test_medium --env.taskset
 ```
 
 Sandboxes boot from a public pre-baked image, `prime/itsroshanharry2/lineagerl-sandbox:dbt1.12.8-r1`
-([`lineagerl/harness/sandbox.Dockerfile`](lineagerl/harness/sandbox.Dockerfile)). It holds the pinned
+(`lineagerl/harness/sandbox.Dockerfile`). It holds the pinned
 dbt toolchain and nothing task-specific, so a sandbox is ready in about 11 s and installs nothing
 while a task runs. Each task's project is written at setup.
 
@@ -195,7 +196,7 @@ Infrastructure faults raise an error and are never recorded as a 0.
 A reward-hacking audit of 19 cheats on 8 tasks (146 graded submissions) scores 0 every time,
 including hard-coded marts, a CASE on the visible seed's ids, editing or deleting tests and seeds,
 patching downstream, shadow models, symlinks and huge outputs. A soak test of 1,000 grades (500
-right fixes, 500 wrong) gave 0 wrong grades. Details in [`REPORT.md`](REPORT.md).
+right fixes, 500 wrong) gave 0 wrong grades. Details in `REPORT.md`.
 
 ### Answer-seeking, seen in a real run
 
@@ -218,7 +219,7 @@ into the learned strategy. If you fork the environment, keep the key out of the 
 ## Training (in progress)
 
 A small-scale GRPO run: Qwen3-4B-Instruct-2507 with a LoRA adapter on a free Colab T4, `train` split
-(easy-tier settings), [`lineagerl/train/grpo.py`](lineagerl/train/grpo.py). The base model and the
+(easy-tier settings), `lineagerl/train/grpo.py`. The base model and the
 adapter will be scored on `test_easy` and `test` under the same settings; results will be added here.
 
 ## Related work
@@ -236,7 +237,7 @@ optimizes and how it is built:
 Other related benchmarks are pipeline-triage-bench (incident decisions and restraint on DuckDB/dbt),
 Spider 2.0-DBT and ELT-Bench (building dbt pipelines), and ELT-Bench-Verified, whose finding that
 most "failures" were grader errors shaped LineageRL's equivalent-fix audit. Full list, with what was
-checked: [`REFERENCES.md`](REFERENCES.md).
+checked: `REFERENCES.md`.
 
 ## History
 
@@ -261,7 +262,7 @@ root-cause model's own table too.
 
 - **Code and tasks.** The generator, grader, tools, audits and analysis were written with Claude Code
   (Claude Opus 5.5) under the owner's direction. The owner set the design, reviewed the results and
-  made the keep, drop and fix decisions recorded in [`NOTES.md`](NOTES.md).
+  made the keep, drop and fix decisions recorded in `NOTES.md`.
 - **Checks.** The same model wrote the generator, the reference fixes and the grader, so it could
   make the same mistake in all three. The independent checks exist to catch that:
   - real dbt builds compared with the generator's own builds;

@@ -2,6 +2,20 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-15: Hub environment public; the Hub copy holds only the environment (0.0.10)
+
+- The owner made `itsroshanharry2/lineage-rl` public on the Hub, and the GitHub repo is public.
+- **Trimmed the Hub copy.** `prime env push` uploads every folder `.gitignore` does not exclude, so
+  0.0.9 also carried `analysis/`, `audits/`, `colab/`, `kaggle/`, `scripts/` and `tests/`. Those are
+  development tools, not part of the environment, and they stay on GitHub. `scripts/hub_push.py` now
+  pushes from a staging folder with only `lineagerl/`, `lineage_rl/`, `pyproject.toml` and `README.md`.
+  The installed wheel was always only the two packages; this changes the browsable source on the Hub.
+- **README links.** Relative links to `REPORT.md`, `NOTES.md`, `REFERENCES.md` and source files do not
+  open on the Hub page (those files are not there), so they are plain names now, with one line that
+  points to the GitHub repo.
+- Checked: a clean install from the Hub (`prime env install itsroshanharry2/lineage-rl`, 0.0.10) imports
+  the package, with every fixed split and the `test_real` data.
+
 ## 2026-12-15: GRPO runner for one free GPU, and a 2-step smoke test on Colab (cost $0)
 
 **Why not prime-rl or Prime's hosted training.** prime-rl is built for several large GPUs, and every
