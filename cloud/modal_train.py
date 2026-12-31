@@ -30,6 +30,7 @@ import modal
 
 DRIVER = os.environ.get("LRL_DRIVER", "outputs/kaggle/lineagerl-modal-train/driver.py")
 GPU = os.environ.get("LRL_GPU", "L40S")
+CPU = float(os.environ.get("LRL_CPU", "8"))  # the agents' dbt builds and the grading run on the CPU
 
 app = modal.App("lineagerl-train")
 vol = modal.Volume.from_name("lineagerl-runs", create_if_missing=True, version=2)
@@ -88,7 +89,7 @@ def offline_check() -> str:
     return out
 
 
-@app.function(image=image, gpu=GPU, cpu=8.0, memory=32768, timeout=86400, volumes={"/vol": vol},
+@app.function(image=image, gpu=GPU, cpu=CPU, memory=int(4096 * CPU), timeout=86400, volumes={"/vol": vol},
               block_network=True)
 def train() -> None:
     env = {**os.environ, "LRL_OUT": "/vol/results", "LRL_RUNS": "/vol/runs", "LRL_PHASE": "run"}

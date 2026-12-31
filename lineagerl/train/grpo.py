@@ -307,10 +307,11 @@ def main() -> int:
     log_path = out / "train_log.jsonl"
     done = [json.loads(x) for x in log_path.open()] if a.resume and log_path.exists() else []
     start = len(done)
-    adapter = Path(done[-1]["adapter"]) if done else None
+    adapter = next((Path(d["adapter"]) for d in reversed(done) if d.get("adapter")), None)  # last update
     for _ in range(start * a.tasks):  # skip the tasks earlier steps used: every step sees new tasks
         next(stream)
-    (out / "run.json").write_text(json.dumps({"args": {k: v for k, v in vars(a).items() if k != "http"},
+    # a resumed run keeps the first run's settings file and writes its own beside it
+    (out / ("run.json" if start == 0 else f"run-r{start}.json")).write_text(json.dumps({"args": {k: v for k, v in vars(a).items() if k != "http"},
                                               "isolation": m.isolation, "resumed_at": start,
                                               "started": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
     trainer = Path(__file__).with_name("policy_update.py")

@@ -1,0 +1,58 @@
+{
+ "slug": "lineagerl-modal-train-40",
+ "owner": "itsroshanharry",
+ "title": "lineagerl-modal-train-40",
+ "uv_version": "0.13.8",
+ "python": "3.12",
+ "vllm_spec": "vllm==0.35.0",
+ "tp": 1,
+ "stop_after_s": 82800,
+ "train": {
+  "name": "train-modal",
+  "peft_spec": "peft==0.22.0",
+  "resume": true,
+  "timeout": 72000,
+  "args": {
+   "model": "Qwen/Qwen3-4B-Instruct-2507",
+   "steps": 40,
+   "tasks": 4,
+   "group": 8,
+   "tier": "easy",
+   "seed": 1,
+   "lr": 2e-05,
+   "lora-r": 16,
+   "max-tokens": 2048,
+   "max-turns": 40,
+   "max-model-len": 16384,
+   "concurrency": 16,
+   "grade-concurrency": 4,
+   "gpu-util": 0.55,
+   "keep-server": true,
+   "is-cap": 2.0
+  },
+  "evals": [
+   {
+    "name": "easy-50x2",
+    "tag": "trained40",
+    "served": "policy",
+    "split": "test_easy",
+    "n": 50,
+    "k": 2,
+    "concurrency": 8,
+    "max_tokens": 2048,
+    "max_turns": 40
+   },
+   {
+    "name": "test-60x1",
+    "tag": "trained40",
+    "served": "policy",
+    "split": "test",
+    "n": 60,
+    "k": 1,
+    "concurrency": 8,
+    "max_tokens": 2048,
+    "max_turns": 40
+   }
+  ]
+ }
+}
