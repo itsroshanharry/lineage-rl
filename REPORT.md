@@ -447,6 +447,7 @@ same tables.
 | `test_easy` pass@2 | 0.061 | 0.224 | 0.245 | |
 | `test_easy` root cause | 0.10 | 0.24 | 0.19 | |
 | `test` pass@1 (58 × 1) | 0.069 | 0.086 | 0.103 | +0.034 [−0.034, 0.103], p 0.63 |
+| False alarms correct (`test_easy` 1 × 2 + `test` 2 × 1) | 2/4 | 0/4 | 3/4 | too few to read |
 
 - **In distribution, a clear gain:**
   - pass@1 goes 3% → 14%, and tasks solved at least once 3 → 12 of 49.
@@ -465,6 +466,8 @@ same tables.
 | Rebuilt or tested after its last edit (of those that edited) | 25% | 48% | 58% |
 | SQL queries per attempt | 1.8 | 3.1 | 4.3 |
 | Success among submissions | 4% | 21% | 20% |
+| Hit the turn cap (all 100 attempts) | 3% | 8% | 9% |
+| Ended without calling `submit`, before the cap (all 100 attempts) | 15% | 23% | 20% |
 
 - The base model mostly submitted without changing any file.
 - After training it made a fix about twice as often and checked it by rebuilding twice as often. Its

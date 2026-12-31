@@ -15,10 +15,18 @@ disjoint seed ranges. There are also fixed test splits, and 30 tasks on real ope
 projects. Grading is deterministic: the agent's SQL is rebuilt on hidden data and compared by
 hash with a reference fix. No LLM judge is involved.
 
+**At a glance**
+- **Leaderboard (`test_medium`, bug tasks):** gpt-6-luna 0.93, qwen4-35b 0.85, gpt-oss-20b 0.24. Only luna gets the false alarms right.
+- **Training:** a small GRPO run (Qwen3-4B, $11.91 on Modal) raised pass@1 from 0.03 to 0.14 on new tasks of the kinds it trained on (p = 0.006). It did not transfer to a held-out domain or held-out bug types.
+- **Grading holds up:** every cheat in a 146-submission audit scores 0, and a 1,000-grade soak test gave 0 wrong grades.
+
 Source, full report (`REPORT.md`) and decision log (`NOTES.md`):
 [github.com/itsroshanharry/lineage-rl](https://github.com/itsroshanharry/lineage-rl)
 
 ## Sample task: billed revenue is too low
+
+`test_easy` task `saas_billing-7000000019`, chosen as a clear example: the base model failed both of
+its attempts and the step-20 model solved both.
 
 **Setup.** A SaaS billing project of 19 dbt models (staging → intermediate → marts), built on DuckDB
 from seeded accounts, plans, subscriptions, invoices and exchange rates. The agent has a shell in the
@@ -62,7 +70,8 @@ One character. It changes 5 of the project's marts.
 
 ### Leaderboard
 
-`test_medium`: the same 20 tasks (18 with a bug, 2 false alarms), 4 attempts each.
+`test_medium`: the same 20 tasks (18 with a bug, 2 false alarms), 4 attempts each. pass@1 and pass@4
+count the 18 bug tasks only; false alarms are scored in their own column.
 
 | Model | Weights | pass@1 [95% CI] | pass@4 | False alarms correct | $ per attempt |
 |---|---|---|---|---|---|
@@ -124,10 +133,10 @@ ones it trained on.
 | Model | Qwen3-4B-Instruct-2507 with a LoRA adapter (r 16, every linear layer) |
 | Algorithm | GRPO: reward minus the group mean as the advantage, one on-policy update per step, and truncated importance sampling against vLLM's sampled-token log-probs |
 | Training tasks | Procedurally generated `train` tasks, easy tier: 160 in all, a new batch every step. Seeds are disjoint from the test splits, and no held-out domain or bug type was drawn |
-| Batch | Steps 0–19: 4 tasks × 4 attempts. Steps 20–39: 4 tasks × 8 attempts |
+| Batch | Steps 0–19: 4 tasks × 4 attempts. Steps 20–39: 4 tasks × 8 attempts, because with groups of 4, 50 of 80 groups scored all the same and gave no learning signal |
 | Reward | 0.3 × root cause named + 0.7 × fix checks passed |
 | Compute | One L40S on Modal, about 4 GPU-hours. No internet in the training container, and each attempt ran as its own unprivileged user |
-| Cost | $11.91, covered by Modal's free monthly credit |
+| Cost | $11.91 for everything on Modal (GPU, CPU and memory, image builds, offline checks, both training legs and the six evals), covered by Modal's free monthly credit |
 
 **Before vs after,** on fixed splits the model never trained on (bug tasks only):
 
@@ -138,6 +147,7 @@ ones it trained on.
 | `test_easy` tasks solved at least once (of 49) | 3 | 11 | 12 |
 | `test_easy` root cause named | 0.10 | 0.24 | 0.19 |
 | `test` pass@1 (held-out domain and bug types; 58 × 1) | 0.07 | 0.09 | 0.10 |
+| False alarms correct (`test_easy` 1 × 2 + `test` 2 × 1; too few to read) | 2/4 | 0/4 | 3/4 |
 
 - **In distribution, the gain is real:** base → step 40 is +0.11 [0.04, 0.18], paired by task, with
   11 tasks better and 1 worse (p = 0.006).
@@ -155,6 +165,8 @@ ones it trained on.
 | Tool calls before the first edit (median) | 11 | 14.5 | 14.5 |
 
 - **The base model mostly submitted without fixing anything.**
+- **Fewer submissions** come from two things: more attempts hit the turn cap (3% before, 8–9% after),
+  and more ended without calling `submit` (15% before, 20–23% after).
 - **After training it fixed, checked and then submitted.** It made a fix twice as often, rebuilt to
   check it twice as often, and its submissions were right 5× as often. It did not simply investigate
   longer before acting.
