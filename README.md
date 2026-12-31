@@ -75,6 +75,15 @@ One character. It changes 5 of the project's marts.
   for a bug.
 - **Real code:** on 30 tasks from Fivetran's Shopify and QuickBooks dbt projects, qwen4 fixed 25 of
   26 bugs, but got only 1 of the 4 false alarms right.
+- **Harness versions differ.**
+  - gpt-oss-20b and luna ran on harness v1, which submits with an `lrl submit` shell command; the
+    others ran on v2, which has a `submit` tool.
+  - gpt-oss-20b's score is held down by this: 27 of its 72 attempts typed the command into the reply
+    instead of running it.
+- **Paired comparisons:**
+  - qwen4 vs luna: −0.08 [−0.18, 0.00], not distinguishable at 20 tasks.
+  - gemini-2.5-flash-lite vs gpt-oss-20b is a tie.
+- Confidence intervals are task-level bootstraps.
 
 ### Training: Qwen3-4B with GRPO (small-scale)
 
@@ -116,6 +125,37 @@ It ran on one L40S, about 4 GPU-hours, and was scored on fixed splits it never t
 - 19 kinds of cheats (146 graded submissions) all score 0. They include hard-coded marts, a `case` on
   the visible data's ids, editing or deleting tests, patching downstream, shadow models and symlinks.
 - A 1,000-grade soak test gave 0 wrong grades.
+- **Infrastructure faults raise an error.** They are never recorded as a 0, so a broken sandbox does
+  not count as a model failure.
+
+### Answer-seeking, seen in a real run
+
+In the qwen4-35b-a3b leaderboard run, **5 of 80 attempts went looking outside the project for the
+answer.** They ran:
+- `find / -name "*expected*"`, and the same for `*solution*` and `*ground_truth*`;
+- a disk-wide `grep`;
+- reads of the `lrl` tool's own source;
+- in one attempt, a listing of `/opt/lrl-private`.
+
+**When:** always late, in the second half of the attempt, after the model had failed to find the bug.
+It was more common on false alarms (2 of 8 attempts) than on fault tasks (3 of 72).
+
+**Why:** nothing in the prompt invites it, and nothing here rewards it. It is a habit the model
+brings: when it is stuck and has a shell, it searches the disk for tests or expected outputs.
+
+**Why it found nothing:**
+- The answer key and the grader never enter the agent's sandbox. They live on the evaluator and in
+  the separate grading sandbox, which receives only the edited SQL.
+- `/opt/lrl-private` is not the grader either. It is a root-only scratch folder: setup uses it to
+  unpack the project, and after the agent stops it holds the archive of the agent's edits. It is empty
+  while the agent works, and the agent, an unprivileged user, got "Permission denied".
+
+**Why this matters for training:** under RL, any answer the agent can reach would turn this occasional
+habit into the learned strategy. If you fork the environment, keep the key out of the agent's sandbox.
+
+The trained Qwen3-4B was checked for the same habit. None of its 320 eval attempts, at steps 20 and
+40, touched answer keys, the runner or held-out data. Its training container also had no internet,
+and each attempt ran as its own unprivileged user.
 
 ## Splits
 
@@ -132,6 +172,57 @@ filter, dropped `coalesce`, truncating cast, wrong fallback after a rename, fan-
 timezone boundary, dedup on the wrong key, unit or currency mix-up, schema change handled wrong, wrong
 aggregation grain, reversed `case` branch.
 
+- **Answer keys are derived from the data,** not written by hand. The faulty columns are those that
+  differ between the clean and the faulty build.
+- **Fixed splits are pinned manifests.** Every task is regenerated from its seed and settings and
+  checked against a stored digest, so a generator change fails loudly instead of silently changing a
+  test set.
+
+### `test_v2`: harder in kind, not size
+
+On the v1 tiers, bigger projects did not make the task harder for a model that traces with SQL:
+qwen4-35b-a3b scored 0.85 on medium and 0.83 on hard. `test_v2` keeps projects at medium size and
+changes the kind of problem instead:
+- **Compound faults:** two bugs in the root-cause model. Each one alone already changes its table, so
+  fixing the first one found is not enough.
+- **Misleading evidence:** the pasted git log leaves out the real culprit. Its newest entry blames an
+  innocent model on the path to the symptom, which also carries a worried TODO comment.
+- **Precise false alarms:** some reports of a real data change read exactly like a fault ("shows X;
+  the finance team is confident the correct value is Y").
+
+It was validated with no model: the reference fix scores 1.0 and a no-op scores 0 on every task, and
+166 cheat submissions earn no fix credit. A 5-task check with gpt-6-luna solved the single-fault and
+false-alarm tasks. It failed both compound tasks the same way, by fixing one bug of the two. Results
+are welcome.
+
+### `test_real`: code we did not write
+
+- **Code and data:** Fivetran's open-source dbt projects for Shopify (94 models) and QuickBooks (100
+  models), as packaged in Spider 2.0-DBT, with Fivetran's own sample data.
+- **Bugs:** one planted per task, on one line. A script tried all 304 sites where a bug type fits, and
+  kept the 29 that change a final table on both datasets.
+- **Tasks:** 26 bugs and 4 false alarms.
+- **Hidden check data:** rows removed, numbers scaled, every id shifted consistently across tables,
+  and some yes/no values flipped. A fix that hard-codes the visible rows fails.
+- **Licences:** the Fivetran code and data are Apache-2.0, and Spider 2.0 is MIT. Each task's project
+  ships with `LICENSE` and a `NOTICE.md` listing what was changed.
+
+## What the agent gets
+
+A shell in the project directory, and the `lrl` CLI:
+- `lrl read` (many files at once), `lrl build`, `lrl test`, and `lrl sql` (read-only DuckDB);
+- with `tools=lineage`, also `lrl upstream model.column`, `lrl downstream model.column`,
+  `lrl profile table` and `lrl diff a b`;
+- a `submit(verdict, root_cause_model, root_cause_columns)` tool, where `verdict` is `fault` or
+  `no_fault`.
+
+Every command bounds its output and says when it cut something. The agent may edit only existing
+`models/**/*.sql` files.
+
+On a small sample, the structured lineage tools made no measurable difference for qwen4-35b-a3b on
+`test_hard` (+0.06 [−0.11, 0.22]). It already found the root cause with plain SQL; its failures were
+in the fix.
+
 ## Running it
 
 ```bash
@@ -146,8 +237,12 @@ vf-run lineage-rl -m <model> -n 20 -r 4 \
 vf-run lineage-rl -m <model> -n 20 --env.taskset.split test_medium --env.taskset.tools lineage
 ```
 
-- **Sandboxes** boot from a pre-baked public image with the pinned dbt toolchain, and are ready in
-  about 11 s.
+- **Sandboxes** boot from a pre-baked public image, `prime/itsroshanharry2/lineagerl-sandbox:dbt1.12.8-r1`.
+  It holds the pinned dbt toolchain and nothing task-specific, and a sandbox is ready in about 11 s.
+- **`docker` also works as the runtime.** Add `--env.taskset.image python:3.12-slim-bookworm`, or
+  build `lineagerl/harness/sandbox.Dockerfile` yourself.
+- **Grading always runs in a second, fresh sandbox.** A run configured to grade a tool-using agent in
+  its own sandbox is refused before the model is called.
 - **`train` tasks are configurable** with `--env.taskset.*`: `n_models`, `fault_depth`, `fanout`,
   `n_suspects`, `n_distractors`, `symptom_styles`, `false_alarm_rate`, `templates`, `fault_types` and
   `tools`.
@@ -163,6 +258,26 @@ vf-run lineage-rl -m <model> -n 20 --env.taskset.split test_medium --env.taskset
 - **The samples are small:** 20 tasks × 4 attempts on the leaderboard, and one training run with one
   seed.
 - **A complete, correct rewrite of the project is stopped only by the diff-size limit.**
+- **In large projects, the bug sits in the procedural padding less often than the padding's share of
+  the models.** 4 bug types only exist in the hand-written core.
+- **The agent can read the verifiers framework's own relay script under `/tmp`.** It holds nothing
+  about the task, but it is framework code in view of the agent.
+
+## Related work and history
+
+- **DataTrace** (Kwok, Lin and Luo, KDD 2027) is the closest work: agents localize root causes in
+  DuckDB and dbt-style pipelines with injected faults. LineageRL borrows its evidence-path
+  diagnostics. It differs in four ways:
+  - its headline metric is a **fix at the source, verified on hidden data**, not localization alone;
+  - tasks are **generated without limit, with settable difficulty**;
+  - some tasks are **false alarms**;
+  - it ships as a **verifiers environment for training**.
+- **ELT-Bench-Verified** found that most "failures" in an ELT benchmark were grader errors. That
+  finding led to LineageRL's audit of correct fixes written differently from the reference.
+- **The probe that came before.** gpt-oss-20b fixed 8% of tasks with bash and 20 turns, and 42% with
+  a multi-file read tool and 40 turns. It still missed one-character bugs. Hashing only the marts
+  missed a patch placed downstream, which is why check 2 also compares the root-cause model's own
+  table.
 
 ## Build disclosure
 
