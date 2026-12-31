@@ -93,6 +93,7 @@ class TokenAttempt(Attempt):
                 break
             r = await a.http.post(f"{a.server}/v1/completions", json={
                 "model": a.served, "prompt": ids, "max_tokens": min(a.max_tokens, room), "temperature": a.temperature,
+                "top_p": a.top_p, "top_k": a.top_k,  # explicit: vLLM otherwise takes the model's top-p 0.8 / top-k 20
                 "return_token_ids": True, "skip_special_tokens": False, "logprobs": 1})
             r.raise_for_status()
             ch = r.json()["choices"][0]
@@ -266,6 +267,8 @@ def main() -> int:
     ap.add_argument("--lora-r", type=int, default=16)
     ap.add_argument("--lora-alpha", type=int, default=32)
     ap.add_argument("--temperature", type=float, default=1.0)
+    ap.add_argument("--top-p", type=float, default=1.0, help="1.0 and top-k -1: sample from the policy itself")
+    ap.add_argument("--top-k", type=int, default=-1)
     ap.add_argument("--max-tokens", type=int, default=2048, help="per model call")
     ap.add_argument("--max-turns", type=int, default=40)
     ap.add_argument("--max-model-len", type=int, default=16384)

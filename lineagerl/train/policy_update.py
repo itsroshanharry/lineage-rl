@@ -53,7 +53,8 @@ def main() -> None:
     rows = [json.loads(x) for x in Path(a.batch).read_text().splitlines() if x.strip()]
 
     model = AutoModelForCausalLM.from_pretrained(a.base, torch_dtype=torch.float16, device_map="cuda",
-                                                 attn_implementation="sdpa")
+                                                 attn_implementation="sdpa",
+                                                 use_kernels=False)  # transformers 5 fetches Hub kernels by default
     model.config.use_cache = False
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     model.enable_input_require_grads()
