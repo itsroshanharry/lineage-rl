@@ -156,6 +156,35 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
 - **Prime Intellect** hosted RL and GPU sandboxes (docs and dashboard, read 2026-12-31): hosted RL is
   full-parameter on 2+ GPUs; a GPU sandbox is the fallback if Modal's sandbox blocks the isolation.
 
+## Training design: task sampling, zero-signal groups, tools vs training
+
+Searched 2026-12-31 to place the Modal run's choices against standard practice.
+- **DAPO** ([arXiv 2503.14476](https://arxiv.org/pdf/2503.14476)) and the
+  [NeMo RL DAPO guide](https://docs.nvidia.com/nemo/rl/nightly/guides/dapo.html). In GRPO a group whose
+  rewards are all equal has zero advantage and no gradient. DAPO's "dynamic sampling" over-samples and
+  keeps only groups with 0 < correct < G. This is the problem behind 50 of 80 groups giving nothing in
+  steps 0–19. Not used yet.
+- **Comparative analysis of PPO, GRPO and DAPO** ([arXiv 2512.07611](https://arxiv.org/pdf/2512.07611)):
+  dynamic sampling can raise the surrogate objective without raising task accuracy, and adds compute.
+- **Reasoning Gym** ([arXiv 2505.24760](https://arxiv.org/abs/2505.24760), NeurIPS 2025): procedurally
+  generated RLVR environments with unlimited instances and adjustable difficulty. The same design as
+  LineageRL's `train` split, where every step draws new tasks.
+- **Procgen** ([arXiv 1912.01588](https://arxiv.org/pdf/1912.01588),
+  [OpenAI blog](https://openai.com/index/procgen-benchmark/)): agents strongly overfit small sets of
+  training levels; generalizing to new levels needs roughly 500–10,000 levels. Why `train` never
+  repeats a task.
+- **TRL GRPO trainer** ([docs](https://huggingface.co/docs/trl/main/en/grpo_trainer)): each step samples
+  a batch of prompts and generates `num_generations` completions per prompt (default 8). This is the
+  standard shape that our tasks × group follows.
+- **Scaffold vs training:**
+  - [LEGO-RL](https://arxiv.org/pdf/2608.17393): RL gains measured under one agent harness need not
+    survive another.
+  - [Nemotron-Cascade 2](https://arxiv.org/pdf/2603.19220) and [SWE-Gym](https://arxiv.org/pdf/2412.21139v2):
+    gains that transfer across scaffolds.
+  - [Kimi-Dev](https://arxiv.org/html/2509.23045v3): skills trained in one workflow as a prior for agents.
+  - Together: evidence is mixed, so a LineageRL claim about tools vs training needs its own 2 × 2 test
+    (tools × base/trained).
+
 ## The owner's earlier work
 
 - **pycode-env:** `itsroshanharry/pycode-env` on the Prime Hub ·
