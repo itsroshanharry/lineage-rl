@@ -139,6 +139,23 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
 - **Google Colab CLI** (`google-colab-cli`): starts a free Tesla T4 session and runs commands on it
   over ssh; used for the Colab probe and the training runner's smoke test and unfinished run.
 
+## Training on a rented GPU
+
+- **Modal** ([GPUs](https://modal.com/docs/guide/gpu), [pricing](https://modal.com/pricing),
+  [volumes](https://modal.com/docs/guide/volumes), [timeouts](https://modal.com/docs/guide/timeouts);
+  read 2026-12-31; client 1.7.1). Checked: GPU strings `L40S` / `A100-80GB` / `H100`; L40S at
+  $0.000553/s (about $1.99/h); function timeout up to 24 h; v2 volumes keep data across runs; the
+  Starter plan's monthly credit, with a payment method needed for GPUs. Used by `cloud/modal_train.py`.
+  Not documented: whether `useradd`, `setpriv` and `unshare -n` work in Modal's gVisor sandbox, so the
+  launcher has a CPU-only `isolation_check` that must pass before the paid run.
+- **vLLM** runtime LoRA updating (`VLLM_ALLOW_RUNTIME_LORA_UPDATING`, `/v1/load_lora_adapter`,
+  `/v1/unload_lora_adapter`) and `--logprobs-mode processed_logprobs` (log-probs of the sampled tokens
+  after temperature). Used for `--keep-server` and for the truncated importance-sampling weight
+  `min(exp(logp_trainer - logp_vllm), 2)` that corrects for the sampler and trainer computing slightly
+  different probabilities.
+- **Prime Intellect** hosted RL and GPU sandboxes (docs and dashboard, read 2026-12-31): hosted RL is
+  full-parameter on 2+ GPUs; a GPU sandbox is the fallback if Modal's sandbox blocks the isolation.
+
 ## The owner's earlier work
 
 - **pycode-env:** `itsroshanharry/pycode-env` on the Prime Hub ·
