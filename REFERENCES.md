@@ -185,6 +185,13 @@ Searched 2026-12-31 to place the Modal run's choices against standard practice.
   - Together: evidence is mixed, so a LineageRL claim about tools vs training needs its own 2 × 2 test
     (tools × base/trained).
 
+## Presentation
+
+- **FrontierCUA** (Collinear AI; [frontiercua.collinear.ai](https://frontiercua.collinear.ai/) and its
+  [sample task](https://frontiercua.collinear.ai/sample-task/), read 2026-12-31). The model for the
+  README's layout: a one-line pitch, one worked sample task (setup, the request, what makes it hard,
+  what a model did), and a results table, with methodology kept elsewhere.
+
 ## The owner's earlier work
 
 - **pycode-env:** `itsroshanharry/pycode-env` on the Prime Hub ·
