@@ -162,7 +162,9 @@ graders that rejected equivalent answers.
 ### Soak test
 
 1,000 grades on Linux: 500 reference fixes and 500 known-wrong fixes (333 no-op, 167 downstream
-patches) across all 12 fault types. **0 wrong grades, no flake.** Median 12.2 s, max 22.2 s per
+patches) across all 12 fault types. **0 wrong grades, no flake:** all 500 reference fixes scored
+success 1.0, and all 500 wrong fixes scored success 0 with no fix credit (first failing check:
+fixed on held-out ×349, edit scope ×151). Median 12.2 s, max 22.2 s per
 grade. The probe's unexplained grading flake did not reappear.
 
 ### Grading time
