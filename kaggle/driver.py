@@ -134,9 +134,10 @@ def train(t: dict):
            capture_output=True, text=True, check=False)
     log("peft, transformers:", v.stdout.strip(), v.stderr[-300:])
     (OUT / "versions-train.txt").write_text(v.stdout)
-    out = RUNNER / "out" / t["name"]
+    out = Path(os.environ.get("LRL_RUNS", str(RUNNER / "out"))) / t["name"]  # Modal: a persistent volume
     cmd = [f"{RUNNER}/venv/bin/python", "-m", "lineagerl.train.grpo", "--out", str(out)] + [
-        x for k, val in t["args"].items() for x in (f"--{k}", str(val))] + (["--resume"] if t.get("resume") else [])
+        x for k, val in t["args"].items() for x in ((f"--{k}",) if val is True else (f"--{k}", str(val)))] + (
+        ["--resume"] if t.get("resume") else [])
     if t.get("skip_train"):  # an eval-only session: the adapter was restored into `out` beforehand
         log("skip_train: evaluating the restored adapter")
         rc = 0

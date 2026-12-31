@@ -15,8 +15,11 @@ Each step:
    standard deviation, no KL term). Groups where every attempt scored the same carry no signal and are
    skipped.
 3. vLLM is stopped, and lineagerl/train/policy_update.py (run with the vLLM environment's Python, which
-   has torch) does one optimizer step on the adapter: loss = -sum(advantage x log-prob of the model's
-   own tokens) / number of those tokens. Then vLLM restarts with the new adapter.
+   has torch) does one optimizer step on the adapter: loss = -sum(advantage x w x log-prob of the model's
+   own tokens) / number of those tokens, where w = min(p_trainer / p_vLLM, --is-cap) is a truncated
+   importance weight (vLLM reports the log-prob of each token it sampled). Then vLLM restarts with the
+   new adapter. With --keep-server (a GPU big enough for both), vLLM stays up and the new adapter is
+   loaded into it instead.
 
 On a 16 GB GPU the model cannot sit in memory twice, so generation and training take turns.
 Numbers from this are a small-scale training signal, not evaluation results: evaluation stays with
@@ -80,6 +83,7 @@ class TokenAttempt(Attempt):
         msgs: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}]
         ids = await self.tokenize(msgs, True)
         mask = [0] * len(ids)
+        old_lp = [0.0] * len(ids)  # vLLM's log-prob of each sampled token (0 where the model did not sample)
         info = {"turns_used": 0, "hit_turn_cap": False, "context_overflow": False, "finish_reasons": defaultdict(int),
                 "prompt_tokens": 0, "completion_tokens": 0, "tool_calls": 0, "bad_tool_args": 0}
         for turn in range(a.max_turns):
@@ -89,7 +93,7 @@ class TokenAttempt(Attempt):
                 break
             r = await a.http.post(f"{a.server}/v1/completions", json={
                 "model": a.served, "prompt": ids, "max_tokens": min(a.max_tokens, room), "temperature": a.temperature,
-                "return_token_ids": True, "skip_special_tokens": False})
+                "return_token_ids": True, "skip_special_tokens": False, "logprobs": 1})
             r.raise_for_status()
             ch = r.json()["choices"][0]
             out = ch.get("token_ids")
@@ -99,8 +103,12 @@ class TokenAttempt(Attempt):
             info["finish_reasons"][ch.get("finish_reason") or "none"] += 1
             info["prompt_tokens"] += len(ids)
             info["completion_tokens"] += len(out)
+            lps = (ch.get("logprobs") or {}).get("token_logprobs")
+            if lps is None or len(lps) != len(out):
+                raise RuntimeError("vLLM did not return one log-prob per sampled token")
             ids += out
             mask += [1] * len(out)
+            old_lp += [float(x) if x is not None else 0.0 for x in lps]
             text = ch["text"].replace("<|im_end|>", "").replace("<|endoftext|>", "")
             calls = self.parse(text) if ch.get("finish_reason") == "stop" else None
             content = TOOL_CALL.sub("", text).strip()
@@ -123,15 +131,17 @@ class TokenAttempt(Attempt):
             if out[-1] != a.im_end:  # stopped on another stop token: close the turn as the template would
                 ids.append(a.im_end)
                 mask.append(0)
+                old_lp.append(0.0)
             env = before[-1:] + after[len(before):]
             ids += env
             mask += [0] * len(env)
+            old_lp += [0.0] * len(env)
             msgs += [amsg] + results
         else:
             info["hit_turn_cap"] = True
         info["finish_reasons"] = dict(info["finish_reasons"])
         info["messages"] = msgs
-        info["tokens"] = {"ids": ids, "mask": mask}
+        info["tokens"] = {"ids": ids, "mask": mask, "old_lp": old_lp}
         return info
 
 
@@ -140,17 +150,21 @@ class Server:
     def __init__(self, a: argparse.Namespace, out: Path):
         self.a, self.out, self.proc = a, out, None
 
-    def start(self, adapter: Path | None, tag: str) -> None:
+    def start(self, adapter: Path | None, tag: str, name: str = SERVED) -> None:
         a = self.a
         cmd = [a.vllm_bin, "serve", a.model, "--port", str(a.port), "--dtype", "half",
                "--max-model-len", str(a.max_model_len), "--gpu-memory-utilization", str(a.gpu_util),
                "--enable-auto-tool-choice", "--tool-call-parser", "hermes", "--served-model-name", a.model,
-               "--enable-lora", "--max-lora-rank", str(a.lora_r), "--max-loras", "1"]
+               "--enable-lora", "--max-lora-rank", str(a.lora_r), "--max-loras", "1",
+               # log-probs of the distribution actually sampled from (after temperature, top-p, top-k), so the
+               # importance weights compare the trainer with what vLLM really did
+               "--logprobs-mode", "processed_logprobs"]
         if adapter:
-            cmd += ["--lora-modules", f"{SERVED}={adapter}"]
+            cmd += ["--lora-modules", f"{name}={adapter}"]
         log = (self.out / f"vllm-{tag}.log").open("w")
         t0 = time.time()
-        self.proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        env = {**os.environ, "VLLM_ALLOW_RUNTIME_LORA_UPDATING": "True"}
+        self.proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, env=env)
         while time.time() - t0 < 1800:
             if self.proc.poll() is not None:
                 raise RuntimeError(f"vLLM exited ({self.proc.returncode}): " + Path(log.name).read_text()[-3000:])
@@ -161,6 +175,16 @@ class Server:
             except Exception:  # noqa: BLE001
                 time.sleep(5)
         raise RuntimeError("vLLM did not start in 30 min")
+
+    def swap_adapter(self, old: str | None, new: str, path: Path) -> None:
+        """Load a new adapter into the running server (no restart), then drop the old one."""
+        def post(route: str, body: dict) -> None:
+            req = urllib.request.Request(f"http://127.0.0.1:{self.a.port}{route}", data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=600).read()
+        if old:
+            post("/v1/unload_lora_adapter", {"lora_name": old})
+        post("/v1/load_lora_adapter", {"lora_name": new, "lora_path": str(path)})
 
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:
@@ -225,7 +249,8 @@ def advantages(recs: list[dict]) -> tuple[list[dict], dict]:
         live += 1
         for t, rw in zip(trs, rs):
             tok = t["info"]["tokens"]
-            batch.append({"task": t["task"]["data"]["id"], "adv": rw - mean, "ids": tok["ids"], "mask": tok["mask"]})
+            batch.append({"task": t["task"]["data"]["id"], "adv": rw - mean, "ids": tok["ids"], "mask": tok["mask"],
+                          "old_lp": tok["old_lp"]})
     return batch, {"groups": len(groups), "groups_with_signal": live}
 
 
@@ -259,6 +284,10 @@ def main() -> int:
     ap.add_argument("--trainer-python", default="/opt/vllm/bin/python")
     ap.add_argument("--out", required=True)
     ap.add_argument("--resume", action="store_true", help="continue from the last saved adapter in --out")
+    ap.add_argument("--keep-server", action="store_true",
+                    help="keep vLLM running and hot-swap each new adapter (needs a GPU with room for vLLM and the "
+                         "trainer together; set --gpu-util to vLLM's share, e.g. 0.45 on 48 GB)")
+    ap.add_argument("--is-cap", type=float, default=2.0, help="truncated importance-sampling cap (trainer / vLLM)")
     a = ap.parse_args()
     a.think = False
     a.server = f"http://127.0.0.1:{a.port}"
@@ -284,15 +313,21 @@ def main() -> int:
     trainer = Path(__file__).with_name("policy_update.py")
     server = Server(a, out)
     jl = (out / "traces.jsonl").open("a", encoding="utf-8")
+    a.served = f"{SERVED}-r{start}" if adapter else a.model
     try:
+        if a.keep_server:
+            server.start(adapter, "kept", a.served)
+            a.im_end = im_end_id(a)
         for step in range(start, a.steps):
             t0 = time.time()
             tasks = [next(stream) for _ in range(a.tasks)]
-            a.served = SERVED if adapter else a.model
-            server.start(adapter, f"step{step}")
-            a.im_end = im_end_id(a)
+            if not a.keep_server:
+                a.served = SERVED if adapter else a.model
+                server.start(adapter, f"step{step}")
+                a.im_end = im_end_id(a)
             recs, errors = asyncio.run(rollouts(a, m, tasks, cfg))
-            server.stop()
+            if not a.keep_server:
+                server.stop()
             t_roll = time.time() - t0
             batch, gstats = advantages(recs)
             long = [b for b in batch if len(b["ids"]) > a.max_train_len]
@@ -311,13 +346,18 @@ def main() -> int:
                 new_adapter = out / f"adapter-{step}"
                 cmd = [a.trainer_python, str(trainer), "--base", a.model, "--batch", str(bf), "--out", str(new_adapter),
                        "--lr", str(a.lr), "--lora-r", str(a.lora_r), "--lora-alpha", str(a.lora_alpha),
-                       "--opt-state", str(out / "optimizer.pt")] + (["--adapter", str(adapter)] if adapter else [])
+                       "--opt-state", str(out / "optimizer.pt"), "--is-cap", str(a.is_cap)] + (
+                           ["--adapter", str(adapter)] if adapter else [])
                 r = subprocess.run(cmd, capture_output=True, text=True)
                 (out / f"trainer-{step}.log").write_text(r.stdout + r.stderr)
                 if r.returncode != 0:
                     raise RuntimeError(f"trainer failed at step {step}: {(r.stdout + r.stderr)[-3000:]}")
                 upd = json.loads(r.stdout.strip().splitlines()[-1])
                 bf.unlink()  # token ids are large; the traces keep the conversations
+                if a.keep_server:
+                    name = f"{SERVED}-{step}"
+                    server.swap_adapter(a.served if a.served != a.model else None, name, new_adapter)
+                    a.served = name
             ms = [r["traces"][0] for r in recs]
             row = {"step": step, "tasks": [t.data.id for t in tasks], "attempts": len(recs), "errors": errors,
                    "reward": statistics.fmean(t["reward"] for t in ms) if ms else None,

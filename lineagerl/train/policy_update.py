@@ -4,10 +4,13 @@ Python of the vLLM environment (torch, transformers; peft added), not the runner
   python policy_update.py --base Qwen/Qwen3-4B-Instruct-2507 --batch batch.jsonl --out adapter-3 \
       [--adapter adapter-2] --opt-state optimizer.pt
 
-batch.jsonl rows: {"ids": [...], "mask": [0/1 per token, 1 = the model sampled it], "adv": float}.
-Loss = -sum over rows of adv x sum(log-prob of the masked tokens) / total masked tokens: plain on-policy
-policy gradient with group-mean advantages (one step per batch, so no ratio or clipping is needed), no
-KL term. The base is loaded in fp16 (a T4 has no bf16); the LoRA weights and Adam state are fp32, and a
+batch.jsonl rows: {"ids": [...], "mask": [0/1 per token, 1 = the model sampled it], "adv": float,
+"old_lp": [vLLM's log-prob of each sampled token, 0 elsewhere]}.
+Loss = -sum over rows of adv x sum(w x log-prob of the masked tokens) / total masked tokens, with
+w = min(exp(log-prob - old_lp), --is-cap) treated as a constant: truncated importance sampling, which
+corrects the small gap between vLLM's sampler (its kernels, top-p/top-k) and the trainer. One optimizer
+step per batch, all from the current policy, so no PPO ratio clipping is needed; no KL term. Rows without
+old_lp (older batches) get w = 1. The base is loaded in fp16 (a T4 has no bf16); the LoRA weights and Adam state are fp32, and a
 gradient scaler guards fp16 underflow. Only the positions the model sampled get logits, in chunks, so a
 long conversation does not need a full vocabulary-sized logits tensor. Prints one JSON line of stats.
 """
@@ -44,6 +47,7 @@ def main() -> None:
     ap.add_argument("--lora-alpha", type=int, default=32)
     ap.add_argument("--max-grad-norm", type=float, default=1.0)
     ap.add_argument("--chunk", type=int, default=512)
+    ap.add_argument("--is-cap", type=float, default=2.0)
     a = ap.parse_args()
     t0 = time.time()
     rows = [json.loads(x) for x in Path(a.batch).read_text().splitlines() if x.strip()]
@@ -76,6 +80,7 @@ def main() -> None:
     model.train()
     opt.zero_grad(set_to_none=True)
     loss_sum, logp_sum, max_len = 0.0, 0.0, 0
+    w_sum, w_capped, abs_diff = 0.0, 0, 0.0
     for r in rows:
         ids = torch.tensor(r["ids"], device="cuda")[None]
         mask = torch.tensor(r["mask"], device="cuda")
@@ -88,7 +93,17 @@ def main() -> None:
                 p = pos[i:i + a.chunk]
                 lp.append(checkpoint(chunk_logp, lm_head, h[p], ids[0, p + 1], use_reentrant=False))
             lp = torch.cat(lp)
-        loss = -(r["adv"] * lp.sum()) / total
+        if r.get("old_lp"):
+            old = torch.tensor(r["old_lp"], device="cuda", dtype=torch.float32)[pos + 1]
+            diff = lp.detach() - old
+            w = torch.exp(diff).clamp(max=a.is_cap)
+            w_sum += w.sum().item()
+            w_capped += int((torch.exp(diff) > a.is_cap).sum().item())
+            abs_diff += diff.abs().sum().item()
+        else:
+            w = torch.ones_like(lp)
+            w_sum += float(len(lp))
+        loss = -(r["adv"] * (w * lp).sum()) / total
         scaler.scale(loss).backward()
         loss_sum += loss.item()
         logp_sum += lp.detach().sum().item()
@@ -100,7 +115,8 @@ def main() -> None:
     model.save_pretrained(a.out)
     torch.save({"opt": opt.state_dict(), "scaler": scaler.state_dict()}, st)
     print(json.dumps({"rows": len(rows), "tokens": total, "max_len": max_len, "loss": loss_sum,
-                      "mean_logp": logp_sum / max(total, 1), "grad_norm": gnorm if math.isfinite(gnorm) else str(gnorm),
+                      "mean_logp": logp_sum / max(total, 1), "is_mean_w": w_sum / max(total, 1),
+                      "is_capped_frac": w_capped / max(total, 1), "is_mean_abs_logp_diff": abs_diff / max(total, 1), "grad_norm": gnorm if math.isfinite(gnorm) else str(gnorm),
                       "scale": scaler.get_scale(), "peak_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2),
                       "load_s": round(load_s), "seconds": round(time.time() - t0)}), flush=True)
 
