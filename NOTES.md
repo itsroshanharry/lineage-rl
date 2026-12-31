@@ -49,6 +49,33 @@ optimizer state, every step still on new tasks):
 - The other successes are false-alarm tasks answered `no_fault` with no edits.
 - No attempt touched `/opt`, `/vol`, `/root`, the runner, answer keys or held-out data.
 
+**What changed in behaviour** (fault tasks; from the eval traces; `test_easy` 98 attempts per model):
+
+| | Base | Step 20 | Step 40 |
+|---|---|---|---|
+| Submitted | 82% | 67% | 71% |
+| Edited any model | 24% | 49% | 53% |
+| Rebuilt or tested after the last edit (of those that edited) | 25% | 48% | 58% |
+| SQL queries per attempt | 1.8 | 3.1 | 4.3 |
+| Mean turns | 14.1 | 19.8 | 20.1 |
+| Success among submissions | 4% | 21% | 20% |
+| Root cause right among submissions | 12% | 36% | 27% |
+| Tool calls before the first edit (median) | 11 | 14.5 | 14.5 |
+
+- **The main change is not "investigates longer before acting".** The median number of tool calls
+  before the first edit rose only from 11 to 14.5.
+- **What changed:**
+  - The base model mostly submitted without changing any file: 82% submitted, 24% edited.
+  - The trained model makes a fix twice as often.
+  - It checks the fix by rebuilding twice as often.
+  - It queries the data more.
+  - Its submissions are about 5× as often correct.
+- **On `test`** the same direction shows (edited 34% → 48–55%, SQL 1.2 → 3.4–3.5), but checking after
+  the edit stays rare (0% → 19–21%) and success barely moves.
+- **Caveats:**
+  - These are rates from one run's evals, with 2 attempts per task, so attempts are not independent.
+  - The large differences (edited 24% → 49%) are well beyond noise; the small ones are not tested.
+
 **Cost:** $11.91 metered on Modal for both runs (about $6.80 for this one), all covered by the free
 credit; $0 billed.
 
