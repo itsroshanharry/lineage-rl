@@ -2,6 +2,87 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-31: First finished training run (Modal L40S, 20 steps): `test_easy` up, `test` flat
+
+**Why Modal.** The free Colab T4 ended the earlier run after 4 steps. Prime's hosted RL is full-parameter
+on 2+ H100s, far more than this needs. Modal's Starter plan has $30 a month of credit, and one L40S
+(48 GB) holds vLLM and the LoRA trainer together. Launcher: `cloud/modal_train.py`; config:
+`cloud/modal-train.json`.
+
+**Trainer changes before the run:**
+- **Truncated importance sampling.** vLLM returns the log-prob of each token it sampled
+  (`--logprobs-mode processed_logprobs`). Each token's gradient is weighted by
+  `min(exp(logp_trainer − logp_vllm), 2)`, to correct for the sampler and the trainer computing slightly
+  different probabilities.
+- **`--keep-server`.** vLLM stays up and the new adapter is swapped in through `/v1/load_lora_adapter`,
+  instead of a 2–3 minute restart every step.
+
+**Isolation on Modal.**
+- `isolation_check` (CPU, cents) results:
+  - per-attempt users, `setpriv`, root-only folders and `pkill -u` all work;
+  - `unshare -n` is refused by Modal's gVisor runtime, so the network cannot be cut for the agent's
+    processes alone.
+- Modal's network controls (`block_network`, CIDR/domain allowlists) apply to a whole container. So:
+  - everything is installed and the weights downloaded when the image is built (driver `setup` phase);
+  - training runs with `block_network=True`, and the driver refuses to start if the internet is reachable;
+  - `offline_check` showed localhost works, the internet is blocked and the weights are present;
+  - every trace records `network: blocked (no internet on the machine)`.
+
+**Two fixes after the first launch** (8 minutes, then stopped):
+- **The first update crashed.** transformers 5 downloads Hub kernels (here a rotary-embedding kernel)
+  by default when loading a model, which fails offline. The base is now loaded with `use_kernels=False`.
+- **Rollouts were not sampled from the policy.** vLLM had applied the model's `generation_config.json`
+  (top-p 0.8, top-k 20) on top of our temperature 1.0. 87% of sampled tokens had a log-prob of exactly
+  0, and none fell between −0.07 and 0. Rollouts now pass top-p 1.0 and top-k −1. Evals keep the
+  model's defaults, the same for base and trained.
+- The first attempt's step 0 was deleted from the volume, so all 20 steps share one sampling setup.
+
+**Training** (Qwen3-4B-Instruct-2507, LoRA r 16, lr 2e-5, 4 `train` easy-tier tasks × 4 attempts per
+step, seed 1):
+- 20 steps, 320 attempts, 0 errors.
+- 30 of 80 groups had a learning signal, and 120 sequences were trained on.
+- About 2–4 minutes per step. Update peak 9.5–14.3 GB; each update took about 10–20 s.
+- Importance weights averaged 0.9998–1.0001 every step, with 0% capped: once sampling matched the
+  policy, vLLM and the trainer agreed.
+- Step rewards ranged 0–0.33 with no trend (0.14, 0.06, 0.16, 0.02, 0, 0, 0.10, 0.33, 0.06, 0.02, 0.02,
+  0.02, 0.33, 0.12, 0.04, 0.14, 0.08, 0.13, 0.02, 0.06). Each step draws different tasks, so per-step
+  reward mostly shows task difficulty.
+
+**Before/after** (same vLLM server, the same tasks and settings for both; only the served model
+differs; fault tasks only; per-task bootstrap and an exact sign test on tasks that changed):
+
+| Split | Base | Trained | Difference [95% CI] | Tasks up / down | Sign test p |
+|---|---|---|---|---|---|
+| `test_easy` (49 tasks × 2) | 0.031 | **0.143** | +0.112 [0.041, 0.194] | 10 / 1 | 0.012 |
+| `test` (58 tasks × 1) | 0.069 | 0.086 | +0.017 [−0.069, 0.103] | 4 / 3 | 1.0 |
+
+- `test_easy`:
+  - tasks solved at least once went from 3 to 11;
+  - root cause correct went from 0.10 to 0.24;
+  - the trained model submits less often (0.66 vs 0.82) and hits the turn cap more (0.08 vs 0.03).
+- `test` (held-out `logistics` template and held-out fault types): no detectable change.
+  - All 5 trained successes are on `logistics` with fault types seen in training.
+  - On the held-out fault types (`dedup_wrong_key`, `timezone_date_boundary`, 33 tasks) trained solves
+    0, and base solved 2.
+
+**Leak and hack check** (the `test_easy` jump looked large for 30 groups of signal):
+- Every trained success (14 on `test_easy`, 5 on `test`) made one edit, to the answer key's root-cause
+  file. Each diff was 2 lines (ratio 1.0 against the minimal patch), with no edit violations and no
+  mismatched tables.
+- No trained attempt ran a command that touches `/opt`, `/vol`, `/root`, the runner, answer keys or
+  held-out data. One base attempt listed `/opt/lrl-tools/venv/bin` (the public tools venv) to find `dbt`.
+
+**Cost:** $5.11 metered on Modal (`modal billing summary`), all covered by the free credit; $0 billed.
+This includes the two checks, two image builds, the crashed 8-minute launch and the full run.
+
+**Reading it.**
+- One run, one seed, a small model and a small batch.
+- The gain is clear within the training distribution (`test_easy`). It does not transfer to the held-out
+  template-plus-fault split (`test`).
+- The trained model's successes are clean minimal fixes at the source, not grader exploits.
+- The adapter and every step's checkpoint are on the Modal volume `lineagerl-runs`. Summaries are in
+  `outputs/modal/train-modal-2026-12-31/` (outside git).
+
 ## 2026-12-15: Main training run stopped after 4 steps; no before/after result
 
 **Run** (`colab/train-main.json`): Qwen3-4B-Instruct-2507, LoRA r 16, lr 2e-5, 4 `train` tasks × 4
