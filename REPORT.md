@@ -23,6 +23,10 @@ evidence. LineageRL is positioned as complementary:
 - it includes false alarms;
 - it targets RL on the Prime Hub.
 
+Other related benchmarks:
+- pipeline-triage-bench: incident decisions and restraint on DuckDB/dbt;
+- Spider 2.0-DBT and ELT-Bench: building dbt pipelines.
+
 Evidence-path diagnostics are adapted from DataTrace. ELT-Bench-Verified's finding that most failures
 in an ELT benchmark were grader errors motivated the equivalent-fix audit. Sources and what was
 verified: [`REFERENCES.md`](REFERENCES.md).
@@ -470,8 +474,10 @@ same tables.
 - Step rewards were noisy (0–0.33), because every step draws different tasks. The mean was 0.094 in
   steps 0–19 and 0.144 in steps 20–39.
 - Importance weights averaged 1.00 every step, with none capped.
-- Of 160 groups, 83 had a learning signal. 27 of those had one only because of the 0.3 root-cause
-  credit: some attempts named the right model, none fixed it.
+- Groups with a learning signal (rewards not all equal): 30 of 80 in steps 0–19 (groups of 4), and
+  53 of 80 in steps 20–39 (groups of 8).
+- Of the 83 groups with a signal, 27 had one only because of the 0.3 root-cause credit: some attempts
+  named the right model, none fixed it.
 - Root-cause accuracy did not rise on its own while success stayed flat, so the model did not settle
   for the partial credit.
 
