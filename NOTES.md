@@ -2,6 +2,64 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2026-12-31: Training resumed to step 40 with groups of 8: no further gain on the evals
+
+**Changes for steps 20–39** (config `cloud/modal-train-40.json`, resumed from the step-20 adapter and
+optimizer state, every step still on new tasks):
+- **Group size 4 → 8** (4 tasks × 8 attempts = 32 per step). In steps 0–19, 50 of 80 groups had equal
+  rewards and gave no gradient. A larger group makes a rare success more likely to show up.
+- **Concurrency 16 on 16 CPUs**, vLLM memory 0.45 → 0.55.
+- **Kept:** lr 2e-5 and every sampling and turn setting. The run was stable (importance weights
+  1.00, small gradient norms), and changing two things at once would blur the result.
+- **Resume fixes:** start from the last step that updated, and keep the first `run.json` (the resumed
+  run writes `run-r20.json`).
+- Only the step-40 model was scored. The base and step-20 evals are reused: same image, server,
+  settings and tasks.
+
+**Training:**
+- 20 steps, 640 attempts, 0 errors, about 4–6 minutes per step.
+- 2.4 of 4 groups had a learning signal per step on average (1.5 before). One step had none.
+- Importance weights 1.00 every step.
+- Mean step reward 0.144 against 0.094 for steps 0–19, still noisy step to step (0.03–0.33).
+- **Partial credit's share:** across all 160 groups of the 40 steps, 83 had a learning signal. 56 would
+  have had one with pass/fail success alone; 27 had one only because of the root-cause credit.
+
+**Evals** (fault tasks only; per-task bootstrap and exact sign test):
+
+| Split | Base | Step 20 | Step 40 | Base → 40 [95% CI] | Step 20 → 40 [95% CI] |
+|---|---|---|---|---|---|
+| `test_easy` pass@1 (49 × 2) | 0.031 | 0.143 | 0.143 | +0.112 [0.041, 0.184], 11 up / 1 down, p 0.006 | +0.000 [−0.092, 0.092] |
+| `test_easy` pass@2 | 0.061 | 0.224 | 0.245 | | |
+| `test_easy` tasks solved ≥ once | 3 | 11 | 12 | | |
+| `test_easy` root cause | 0.10 | 0.24 | 0.19 | | |
+| `test` pass@1 (58 × 1) | 0.069 | 0.086 | 0.103 | +0.034 [−0.034, 0.103], p 0.63 | +0.017 [−0.052, 0.086] |
+
+- **`test_easy`:** the gain over base holds, but steps 20–40 added nothing measurable. The evals cannot
+  resolve changes much under about ±9 points.
+- **`test`:**
+  - no significant change against base;
+  - held-out fault types solved: 2 of 33, both `timezone_date_boundary` (base also solved 2 of 33);
+  - the other successes are on the held-out `logistics` template with seen fault types.
+- **The shaping check:** root-cause accuracy did not rise while success stayed flat, so the model did
+  not settle for the 0.3 credit. Root cause fell slightly from step 20 (0.24 → 0.19) while success held.
+
+**Hack check, step 40:**
+- Every success on a fault task (14 on `test_easy`, 6 on `test`) made one edit to the answer key's
+  root-cause file. Each diff was 2 lines (ratio 1.0), with no violations or mismatched tables.
+- The other successes are false-alarm tasks answered `no_fault` with no edits.
+- No attempt touched `/opt`, `/vol`, `/root`, the runner, answer keys or held-out data.
+
+**Cost:** $11.91 metered on Modal for both runs (about $6.80 for this one), all covered by the free
+credit; $0 billed.
+
+**Reading it.**
+- 20 steps took Qwen3-4B from 3% to 14% on in-distribution easy tasks, with clean, minimal fixes at
+  the source.
+- 20 more steps with larger groups did not raise that further, and there is no significant transfer to
+  held-out templates or fault types.
+- One run, one seed. More gain would likely need far more steps and tasks per step, or a curriculum,
+  not just more of the same.
+
 ## 2026-12-31: First finished training run (Modal L40S, 20 steps): `test_easy` up, `test` flat
 
 **Why Modal.** The free Colab T4 ended the earlier run after 4 steps. Prime's hosted RL is full-parameter
