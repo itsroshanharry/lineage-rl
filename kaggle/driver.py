@@ -21,6 +21,12 @@ T0 = time.time()
 OUT = Path(os.environ.get("LRL_OUT", "/kaggle/working/results"))  # Colab: LRL_OUT=/root/lrl/results
 RUNNER, TOOLS, VLLM = Path("/opt/lrl-runner"), Path("/opt/lrl-tools"), Path("/opt/vllm")
 ENV = {**os.environ, "UV_PYTHON_INSTALL_DIR": "/opt/uv-python", "HF_HOME": "/opt/hf", "UV_LINK_MODE": "copy"}
+# all: install, then run (Kaggle, Colab). setup: install and download the weights only (a Modal image build,
+# which has internet). run: run only, on a machine with no internet at all (Modal `block_network`), so the
+# agent cannot reach the internet either.
+PHASE = os.environ.get("LRL_PHASE", "all")
+if PHASE == "run":
+    ENV.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", VLLM_NO_USAGE_STATS="1", DO_NOT_TRACK="1")
 
 
 def log(*a):
@@ -41,12 +47,18 @@ def setup():
     # Fail fast and say why: Kaggle silently runs without GPU and internet on an account that is not
     # phone-verified, or when the weekly GPU quota is used up.
     problems = []
-    if shutil.which("nvidia-smi") is None:
+    if PHASE != "setup" and shutil.which("nvidia-smi") is None:
         problems.append("no GPU (enable_gpu ignored: phone verification or GPU quota)")
     try:
         urllib.request.urlopen("https://pypi.org/simple/uv/", timeout=15)
+        online = None
     except Exception as e:  # noqa: BLE001
-        problems.append(f"no internet ({e.__class__.__name__}: enable_internet ignored: phone verification)")
+        online = e
+    if PHASE == "run" and online is None:
+        problems.append("the internet is reachable: the run phase must run with the network blocked")
+    if PHASE != "run" and online is not None:
+        problems.append(f"no internet ({online.__class__.__name__}: enable_internet ignored: phone verification)")
+    log("phase:", PHASE, "| internet:", "reachable" if online is None else "blocked")
     if problems:
         raise SystemExit("PREFLIGHT FAILED: " + "; ".join(problems))
     try:  # this script's own folder holds the wheel (and so the task seeds): keep it from the agent users
@@ -55,6 +67,13 @@ def setup():
             os.chmod(here, 0o700)
     except Exception as e:  # noqa: BLE001
         log("could not lock the script folder:", e)
+    if PHASE != "run":
+        install()
+    if PHASE != "setup":
+        record_versions()
+
+
+def install():
     sh([sys.executable, "-m", "pip", "install", "-q", "uv==" + CONFIG["uv_version"]])
     for d in (RUNNER, TOOLS):
         d.mkdir(parents=True, exist_ok=True)
@@ -74,6 +93,19 @@ def setup():
     # The model server.
     sh(f"uv venv -q --allow-existing --python {py} {VLLM} && uv pip install -q --python {VLLM}/bin/python {CONFIG['vllm_spec']}")
     sh(f"chmod -R a+rX {TOOLS} /opt/uv-python; mkdir -p /opt/hf; chmod 700 /opt/hf")
+    t = CONFIG.get("train")
+    if t:
+        sh(f"uv pip install -q --python {VLLM}/bin/python {t.get('peft_spec', 'peft')}")
+    if PHASE == "setup":  # the run phase has no internet: fetch every model's weights now (root-only /opt/hf)
+        ids = {m["id"] for m in CONFIG.get("models", [])}
+        if t:
+            ids.add(t["args"].get("model", "Qwen/Qwen3-4B-Instruct-2507"))
+        for mid in sorted(ids):
+            sh([f"{VLLM}/bin/python", "-c", "import sys; from huggingface_hub import snapshot_download as d; "
+                "print(d(sys.argv[1], ignore_patterns=['original/*']))", mid])
+
+
+def record_versions():
     versions = sh(f"{VLLM}/bin/python -c 'import vllm, torch; print(vllm.__version__, torch.__version__)'",
                   capture_output=True, text=True, check=False)
     log("vllm, torch:", versions.stdout.strip(), versions.stderr[-500:])
@@ -129,7 +161,6 @@ def run(model: dict, job: dict):
 
 def train(t: dict):
     """GRPO on this GPU (lineagerl/train/grpo.py), then optional evals of the base and the adapter."""
-    sh(f"uv pip install -q --python {VLLM}/bin/python {t.get('peft_spec', 'peft')}")
     v = sh(f"{VLLM}/bin/python -c 'import peft, transformers; print(peft.__version__, transformers.__version__)'",
            capture_output=True, text=True, check=False)
     log("peft, transformers:", v.stdout.strip(), v.stderr[-300:])
@@ -167,6 +198,9 @@ def main():
     os.makedirs("/opt/lrl-cwd", exist_ok=True)
     os.chdir("/opt/lrl-cwd")
     setup()
+    if PHASE == "setup":
+        log("setup done")
+        return
     if CONFIG.get("train"):
         train(CONFIG["train"])
     for model in CONFIG.get("models", []):

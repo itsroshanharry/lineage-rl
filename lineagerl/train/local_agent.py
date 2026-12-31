@@ -17,7 +17,8 @@ Isolation is weaker than in the hosted environment, and every result records wha
   in a workspace only that user can write;
 - the runner, its outputs (which hold answer keys) and the grader's build directory are root-only;
 - every process of the slot's user is killed before its workspace is archived and graded;
-- the network is cut with `unshare -n` when the kernel allows it (Kaggle may not), else left open.
+- the network is cut with `unshare -n` when the kernel allows it (Kaggle may not); where it does not, the
+  run records whether the whole machine is offline (Modal with `block_network`) or the network is open.
 Not root: no user separation at all. Use the numbers for probes and training, never as evaluation
 results; those come from the hosted environment.
 """
@@ -43,6 +44,18 @@ from lineagerl.generator.task import seed_files
 from lineagerl.grader import evidence as EV
 from lineagerl.grader import grade as G
 from lineagerl.grader import local as L
+
+
+def internet_reachable() -> bool:
+    """Whether this machine can open a connection to the outside internet (two public DNS hosts)."""
+    import socket
+    for host in ("1.1.1.1", "8.8.8.8"):
+        try:
+            socket.create_connection((host, 53), timeout=3).close()
+            return True
+        except OSError:
+            pass
+    return False
 
 # verifiers' bash harness (verifiers/v1/harnesses/bash/harness.py and utils/core.py, 0.5.1)
 SYSTEM_PROMPT = ("You are a coding agent. You have access to a bash tool for running shell commands. "
@@ -129,7 +142,8 @@ class Machine:
             self.prefix_ok = shutil.which("setpriv") is not None
         self.isolation = {
             "separate_user_per_slot": self.root,
-            "network": "cut (unshare -n)" if self.net_cut else "open",
+            "network": ("cut (unshare -n)" if self.net_cut else
+                        "blocked (no internet on the machine)" if not internet_reachable() else "open"),
             "runner_and_outputs_root_only": self.root,
             "grading": ("fresh " + ("root-only " if self.root else "") + "directory, grader's own "
                         "seeds/tests/config, models/*.sql edits only"),
