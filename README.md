@@ -8,9 +8,10 @@ symptom: a failing test, a wrong number, or a vague report ("APAC revenue looks 
 It has to follow the lineage back, fix the model that is actually wrong, and say which one. About 10%
 of tasks have no bug: the data really changed, and the right answer is to say so and edit nothing.
 
-Tasks are generated without limit, with settable difficulty: 15 to 300 models, and the bug 1 to 6
-layers upstream of the symptom. There are also fixed test splits, and 30 tasks on real open-source
-dbt projects. Grading is deterministic: the agent's SQL is rebuilt on hidden data and compared by
+Tasks are **procedurally generated from seeds**, without limit and with settable difficulty: 15 to
+300 models, and the bug 1 to 6 layers upstream of the symptom. Training and test tasks come from
+disjoint seed ranges. There are also fixed test splits, and 30 tasks on real open-source dbt
+projects. Grading is deterministic: the agent's SQL is rebuilt on hidden data and compared by
 hash with a reference fix. No LLM judge is involved.
 
 Source, full report (`REPORT.md`) and decision log (`NOTES.md`):
@@ -87,23 +88,83 @@ One character. It changes 5 of the project's marts.
 
 ### Training: Qwen3-4B with GRPO (small-scale)
 
-Qwen3-4B-Instruct-2507 was trained for 40 steps of GRPO with a LoRA adapter, on generated easy tasks.
-It ran on one L40S, about 4 GPU-hours, and was scored on fixed splits it never trained on.
+Does training on this environment change what a model does? A small run says yes, for tasks like the
+ones it trained on.
 
-| pass@1 on bug tasks | Base | Step 20 | Step 40 |
+**Setup**
+
+| | |
+|---|---|
+| Model | Qwen3-4B-Instruct-2507 with a LoRA adapter (r 16, every linear layer) |
+| Algorithm | GRPO: reward minus the group mean as the advantage, one on-policy update per step, and truncated importance sampling against vLLM's sampled-token log-probs |
+| Training tasks | Procedurally generated `train` tasks, easy tier: 160 in all, a new batch every step. Seeds are disjoint from every test split, and no held-out domain or bug type was drawn |
+| Batch | Steps 0–19: 4 tasks × 4 attempts. Steps 20–39: 4 tasks × 8 attempts |
+| Reward | 0.3 × root cause named + 0.7 × fix checks passed |
+| Compute | One L40S on Modal, about 4 GPU-hours. The training container had no internet, and each attempt ran as its own unprivileged user |
+| Cost | $11.91, covered by Modal's free monthly credit |
+
+**Before vs after,** on fixed splits the model never trained on (bug tasks only):
+
+| | Base | Step 20 | Step 40 |
 |---|---|---|---|
-| `test_easy`: same kinds of task, new tasks (49 × 2) | 0.03 | **0.14** | **0.14** |
-| `test`: held-out domain and bug types (58 × 1) | 0.07 | 0.09 | 0.10 |
+| `test_easy` pass@1 (same kinds of task, new tasks; 49 × 2) | 0.03 | **0.14** | **0.14** |
+| `test_easy` pass@2 | 0.06 | 0.22 | 0.24 |
+| `test_easy` tasks solved at least once (of 49) | 3 | 11 | 12 |
+| `test_easy` root cause named | 0.10 | 0.24 | 0.19 |
+| `test` pass@1 (held-out domain and bug types; 58 × 1) | 0.07 | 0.09 | 0.10 |
 
-- **In distribution the gain is real:** +0.11 [0.04, 0.18]; 11 tasks improved and 1 got worse.
-  Steps 20–40 added nothing measurable.
-- **What changed:**
-  - The base model mostly submitted without fixing anything: it edited a file in 24% of attempts.
-  - After training it made a fix in about half, and checked it by rebuilding twice as often.
-  - Its submissions were right 5× as often (4% → 21%).
-- **No significant gain on the held-out split.**
-- **Every trained success is a clean fix:** a 2-line edit in the root-cause file. No attempt touched
-  the answer key or the grader.
+- **In distribution, the gain is real.** Base → step 40 is +0.11 [0.04, 0.18], paired by task:
+  11 tasks improved and 1 got worse (sign test p = 0.006).
+- **Steps 20–40 added nothing measurable** (+0.00 [−0.09, 0.09]).
+- **Held out, no significant gain.** On the two held-out bug types, base and step 40 each solve 2
+  of 33.
+
+**What changed in behaviour** (`test_easy`, 98 attempts per model):
+
+| | Base | Step 20 | Step 40 |
+|---|---|---|---|
+| Submitted | 82% | 67% | 71% |
+| Edited any model | 24% | 49% | 53% |
+| Rebuilt or tested after its edit (of those that edited) | 25% | 48% | 58% |
+| SQL queries per attempt | 1.8 | 3.1 | 4.3 |
+| Share of submissions that were correct | 4% | 21% | 20% |
+| Tool calls before the first edit (median) | 11 | 14.5 | 14.5 |
+
+- **The base model's main failure was submitting without fixing anything.** It submitted 82% of the
+  time but edited a file only 24% of the time.
+- **After training it made a fix about twice as often,** checked it by rebuilding twice as often and
+  queried the data more. Its submissions were right 5× as often.
+- **It did not simply investigate longer before acting:** the median number of tool calls before the
+  first edit rose only from 11 to 14.5.
+- **Every trained success is a clean fix:** a single 2-line edit in the root-cause file. No attempt
+  touched the answer key or the grader.
+
+**Where the learning signal came from**
+
+| | Steps 0–19 (groups of 4) | Steps 20–39 (groups of 8) |
+|---|---|---|
+| Groups with a learning signal (rewards not all equal) | 30 of 80 | 53 of 80 |
+| Mean training reward per step | 0.094 | 0.144 |
+| Importance weight, mean (cap 2) | 1.00 | 1.00 |
+
+- **A group where every attempt scores the same has zero advantage and teaches nothing.** The base
+  model solved only 3 of 49 `test_easy` tasks even with 2 attempts, so most groups started all-zero.
+  Doubling the group size raised the useful groups from 30 to 53.
+- **Partial credit mattered.** 27 of the 83 useful groups had a signal only because some attempts
+  named the right root cause while none fixed it.
+- **The model did not settle for the partial credit.** Root-cause accuracy did not rise on its own
+  while success stayed flat.
+- **The sampler and the trainer agreed.** The importance weights stayed at 1.00. That was true only
+  after a fix: vLLM had been silently applying the model's own top-p 0.8 / top-k 20 to rollouts, so
+  the sampler was not the policy being trained.
+
+**Reading it.**
+- One run and one seed, on a weak base model.
+- RL turned "submit without a fix" into "fix, check, then submit" on in-distribution tasks.
+- It did not transfer to held-out domains or bug types, and 20 more steps of the same did not help.
+- Natural next steps: a base model in the 10–60% band, more tasks per step, or dropping zero-signal
+  groups (DAPO-style).
+- Full details, including both runs' configs, are in `REPORT.md` and `NOTES.md`.
 
 ## How it's graded
 
@@ -161,7 +222,7 @@ and each attempt ran as its own unprivileged user.
 
 | Split | Tasks | What it is |
 |---|---|---|
-| `train` | endless | Generated from seeds: 3 domains, 10 bug types |
+| `train` | endless | Procedurally generated from seeds: 3 domains, 10 bug types |
 | `test_easy` / `test_medium` / `test_hard` | 50 each | 15–30 / 50–80 / 150–300 models; bug 1–2 / 2–4 / 4–6 layers up |
 | `test` | 60 | Generalisation: a held-out domain (`logistics`) and two held-out bug types |
 | `test_v2` | 50 | Harder in kind: two bugs at once, misleading git logs, precise false alarms. No baselines yet |
