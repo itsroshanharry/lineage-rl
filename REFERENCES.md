@@ -169,6 +169,11 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
   field names not yet confirmed). verifiers 0.5.1 runtimes are `subprocess`, `docker`, `prime` and
   `custom` (a `RuntimeBackend` subclass by import path), read from the installed package; there is
   no built-in Modal runtime.
+- **prime-rl source** (`main` at `f1ac3fb`, cloned 2027-01-01): `pyproject.toml`, `uv.lock`,
+  `docs/scaling.md` (single-node placement: `rl` defaults to 1 trainer GPU and 1 inference GPU),
+  `dev/examples/reverse-text/rl.toml` (orchestrator source shape).
+- **[Modal: using CUDA](https://modal.com/docs/guide/cuda)** (searched 2027-01-01): host driver 580.95.05,
+  CUDA Driver API 13.0.
 
 ## Training design: task sampling, zero-signal groups, tools vs training
 

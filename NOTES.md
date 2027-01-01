@@ -2,6 +2,34 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2027-01-01: prime-rl as the trainer: free checks before a paid test
+
+**Why.** The GRPO loop in `lineagerl/train/` is our own code. prime-rl is the standard trainer for
+verifiers environments, and with the agent in offline Prime sandboxes it would also use the same
+sandbox path as the hosted evals. Both would remove caveats from the training result.
+
+**Checked (no GPU, no cost):**
+- prime-rl `main` at `f1ac3fb` (version 0.13.0, Apache 2.0): Python 3.12, torch 2.14.0 (cu130),
+  vLLM 0.35.0, transformers 5.22.2, verifiers from a submodule at `ac50566` (0.5.3.dev19). It consumes
+  `verifiers.v1` tasksets (`env.taskset.id`, `env.agent.harness.id`, `env.agent.runtime.type`).
+- **Compatibility: PASS.** LineageRL installed against verifiers 0.5.3.dev19 (Codespace, Docker,
+  `--taskset.image python:3.12-slim`): `vf-validate` on `test_easy` -n 2, valid_rate 1.0 (reference
+  1, no-op 0).
+- **Runtime:** verifiers has `subprocess`, `docker`, `prime` and `custom` runtimes, with no Modal one.
+  Modal containers cannot run Docker, so the agent would run in Prime sandboxes, which the env
+  already starts with no network (`NetworkPolicyConfig(allow=[])`). The trainer container then needs
+  internet to reach Prime's API, so Modal's `block_network` is dropped for this setup; no agent code
+  runs there.
+- **GPUs:** the `rl` launcher puts inference and the trainer on separate GPUs (default 1 + 1,
+  `deployment.num-infer-gpus` / `num-train-gpus`). No documented single-GPU mode, so the plan is
+  2 × L40S, twice the hourly cost of the earlier run.
+- **CUDA:** Modal's host driver is 580.95.05 (CUDA 13.0), enough for the cu130 wheels.
+- **LoRA:** `[trainer.model.lora]` (rank, alpha, dropout, target_modules); with LoRA the adapter is
+  sent to vLLM through the filesystem.
+
+**Open before the paid test:** the Prime API key has to reach the Modal container (a Modal secret),
+and the debug run's cost estimate rises with the second GPU.
+
 ## 2026-12-31: Training resumed to step 40 with groups of 8: no further gain on the evals
 
 **Changes for steps 20–39** (config `cloud/modal-train-40.json`, resumed from the step-20 adapter and
