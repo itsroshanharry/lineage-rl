@@ -2,6 +2,21 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2027-01-01: Qwen3-8B (thinking off) as a base model: not in the band, stopped early
+
+**Why.** The training run's weak point is transfer, and its base model (Qwen3-4B-Instruct-2507)
+started at 3%, below the 10–60% band. A candidate base model has to be in the band before a new run.
+
+**Run.** Modal L40S, our runner (`cloud/modal-probe-8b.json`), `Qwen/Qwen3-8B` with
+`enable_thinking=False`, the same `test_easy` 50 × 2 and `test` 60 × 1 settings as the 4B evals
+(40 turns, 2,048 tokens per turn, 16k context, temperature 1.0). App `ap-bPJu2m5h0GeAlbS7FnbMLn`.
+
+**Result after 71 of 100 `test_easy` attempts:** 0 successes, 0 correct root causes, 40 (56%) hit the
+turn cap, mean 28.5 turns. Worse than the 4B base (3% success, 10% root cause).
+
+**Decision: stopped** before `test`, since the rest could not change the verdict. Cost: $0.67 of
+Modal credit ($0 billed).
+
 ## 2027-01-01: prime-rl as the trainer: free checks before a paid test
 
 **Why.** The GRPO loop in `lineagerl/train/` is our own code. prime-rl is the standard trainer for
