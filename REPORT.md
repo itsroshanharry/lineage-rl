@@ -528,6 +528,7 @@ same tables.
 | 2026-12-15 | Training runner smoke test and 4 steps on a free Colab T4 | $0 |
 | 2026-12-31 | Training on Modal (L40S): isolation and offline checks, image builds, 40 steps, six evals | $11.91 metered, all from Modal's free monthly credit ($0 billed) |
 | 2027-01-01 | Base-model checks on Modal: Qwen3-8B thinking off (`test_easy`, stopped after 71 attempts) and thinking on (10 × 2) | $1.31 of Modal credit ($0 billed) |
+| 2027-01-01 | Base-model check on Modal: gpt-oss-20b, `test_easy` 10 × 2 and `test` 20 × 1 | $0.21 of Modal credit ($0 billed) |
 
 **Wallet check, 2026-12-13 evening.** The four runs since the $5.55 reading (luna `test_easy`, the
 qwen4 hard probe and basic/lineage runs, the luna v2 check) took the wallet to $4.71: **$0.84**, against

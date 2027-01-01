@@ -2,6 +2,31 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2027-01-01: gpt-oss-20b as a base model: in the band, but most failures are format failures
+
+**Run.** Our runner on a Modal L40S (`cloud/modal-probe-gptoss.json`): vLLM 0.35.0, bf16,
+`--tool-call-parser openai`, `--reasoning-parser openai_gptoss`, default reasoning effort, 8,192
+tokens per turn, 32k context. App `ap-HSdsQo6Wkm3YCKAvGFVOGW`, about 7 minutes of evals.
+
+**Result.**
+- `test_easy` 10 × 2: **pass@1 0.20**, pass@2 0.40, 4 of 10 tasks solved; no turn-cap hits.
+- `test` 20 × 1 (17 logistics): pass@1 0.16; **logistics 2 of 17**, root cause 3 of 17.
+- In the 10–60% band, unlike Qwen3-4B (3%) and Qwen3-8B (0%).
+
+**But only 11 of 40 attempts called `submit`.** How the other 29 ended:
+- 17: an empty reply with no tool call (reasoning only), which ends the attempt;
+- 5: raw harmony tokens in the content (`<|channel|>analysis to=functions.bash]...`), i.e. a tool call
+  the parser missed;
+- 5: `submit(...)` or its JSON written as text instead of called;
+- 2: turn cap (one after `unknown tool 'bashcommentary'`).
+
+So about two thirds of attempts end on a tool-call format failure, not on debugging. The hosted
+leaderboard run saw a milder form of this (27 of 72 attempts typed the submit command).
+
+**Decision: do not train on this yet.** RL would mostly learn the output format, which would inflate
+the gain and say little about debugging. First fix how the runner talks to gpt-oss, then re-measure
+the baseline. Cost: $0.21 of Modal credit ($0 billed; $1.52 this month so far).
+
 ## 2027-01-01: Qwen3-8B with thinking on: 0 of 20, also out
 
 **Run.** Same runner, `cloud/modal-probe-8b-think.json`: `enable_thinking=True`, vLLM
