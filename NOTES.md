@@ -2,6 +2,23 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2027-01-01: Qwen3-8B with thinking on: 0 of 20, also out
+
+**Run.** Same runner, `cloud/modal-probe-8b-think.json`: `enable_thinking=True`, vLLM
+`--reasoning-parser qwen3`, 8,192 tokens per turn, 32k context, `test_easy` 10 × 2. App
+`ap-YwFtdz6axhvmVKX9OyIXNq`.
+
+**Result:** pass@1 0, root cause 0, submitted 75%, turn cap 20%. Thinking made it stop earlier (median
+about 12 turns instead of wandering to the cap), but not find the bug.
+
+**Harness ruled out.** 0 correct root causes in about 90 attempts over both 8B runs was checked in the
+traces: submissions parse and are graded normally. The failure is the model's. Of the 15 submissions,
+**11 said `no_fault`** on a task that has a bug, and the 4 `fault` verdicts named a mart or the wrong
+intermediate model. The 8B decides there is nothing wrong.
+
+**Decision: Qwen3-8B is not a base model for this environment**, with thinking off or on. Cost of
+both 8B checks: $1.31 of Modal credit ($0 billed).
+
 ## 2027-01-01: Qwen3-8B (thinking off) as a base model: not in the band, stopped early
 
 **Why.** The training run's weak point is transfer, and its base model (Qwen3-4B-Instruct-2507)
