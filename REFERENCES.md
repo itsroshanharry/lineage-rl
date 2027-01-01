@@ -162,6 +162,13 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
   three parts (orchestrator, trainer, inference); a single-GPU run is possible by giving vLLM part of
   the memory (e.g. `--gpu-memory-utilization 0.5`), but the docs frame it as a debug setup and differ
   on the `rl` entrypoint's default GPU layout. Considered as the framework for any follow-up run.
+- **prime-rl LoRA** ([advanced docs](https://docs.primeintellect.ai/prime-rl/advanced),
+  [configuration](https://docs.primeintellect.ai/prime-rl/configuration),
+  [verifiers training docs](https://docs.primeintellect.ai/verifiers/source/training); searched
+  2027-01-01): LoRA is configured under `[trainer.model.experimental.lora]` (marked experimental;
+  field names not yet confirmed). verifiers 0.5.1 runtimes are `subprocess`, `docker`, `prime` and
+  `custom` (a `RuntimeBackend` subclass by import path), read from the installed package; there is
+  no built-in Modal runtime.
 
 ## Training design: task sampling, zero-signal groups, tools vs training
 
