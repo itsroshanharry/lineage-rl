@@ -155,6 +155,13 @@ T. S. T. Kwok, X. Lin, Y. Luo (UCLA; HKUST(GZ)). KDD 2027 Datasets and Benchmark
   different probabilities.
 - **Prime Intellect** hosted RL and GPU sandboxes (docs and dashboard, read 2026-12-31): hosted RL is
   full-parameter on 2+ GPUs; a GPU sandbox is the fallback if Modal's sandbox blocks the isolation.
+- **prime-rl on one GPU** ([README](https://github.com/PrimeIntellect-ai/prime-rl),
+  [deployment](https://docs.primeintellect.ai/prime-rl/deployment),
+  [overview](https://docs.primeintellect.ai/prime-rl/overview),
+  [entrypoints](https://docs.primeintellect.ai/prime-rl/entrypoints); searched 2027-01-01). Apache 2.0;
+  three parts (orchestrator, trainer, inference); a single-GPU run is possible by giving vLLM part of
+  the memory (e.g. `--gpu-memory-utilization 0.5`), but the docs frame it as a debug setup and differ
+  on the `rl` entrypoint's default GPU layout. Considered as the framework for any follow-up run.
 
 ## Training design: task sampling, zero-signal groups, tools vs training
 
