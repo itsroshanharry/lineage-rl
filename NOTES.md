@@ -29,6 +29,15 @@ any new training.
   result is reported as no significant transfer, with the point estimate.
 - `test_faults` is built and validated but not evaluated now (budget), and that is stated.
 
+**Validation (no model, before the eval):**
+- Both manifests regenerate identically (`scripts/verify_manifests.py`, all 7 splits, "manifests OK");
+  37 unit tests pass.
+- Real dbt on Linux (`scripts/validate_split.py`): reference fix 1.0 and no-op 0 on all 100
+  `test_domain` tasks and all 50 `test_faults` tasks, 0 not as expected
+  (`audits/results_heldout/`).
+- The grader is unchanged and the tasks come from the same generator as the audited splits, so the
+  reward-hacking audits were not re-run.
+
 ## 2027-01-01: gpt-oss-20b as a base model: in the band, but most failures are format failures
 
 **Run.** Our runner on a Modal L40S (`cloud/modal-probe-gptoss.json`): vLLM 0.35.0, bf16,
