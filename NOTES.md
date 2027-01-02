@@ -2,6 +2,33 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2027-01-02: `test_domain` follow-up result: the transfer holds with 4 attempts per task
+
+**Run.** `cloud/modal-eval-domain-r2.json`, app `ap-rgjeaUc5Qxzj6yJChB50do`, 0 errors. Base and step 40:
+a second 100 × 2 round each, pooled with the first into 100 × 4. Step 20 (`adapter-19`): 100 × 2.
+
+| `test_domain`, pooled (100 tasks × 4) | Base | Step 40 |
+|---|---|---|
+| pass@1 | 0.058 | **0.102** |
+| Root cause named | 0.090 | 0.145 |
+| Tasks solved at least once | 16 | 27 |
+
+- **Primary (pre-registered): +0.045, paired bootstrap 95% CI [0.010, 0.083].** The rule is met with
+  more margin than with 2 attempts ([0.005, 0.090]). Sign test: 18 tasks better, 7 worse, p = 0.043
+  (was 0.12).
+- Each round alone shows the same gap: round 1 base 0.040 vs step 40 0.085; round 2 0.075 vs 0.120.
+  The base's two rounds differ by 0.035 on their own, which shows how noisy 2 attempts per task are.
+- **Step 20 (secondary, descriptive): pass@1 0.075, root cause 0.130, 13 tasks solved, at 2 attempts.**
+  Between base (0.058) and step 40 (0.102), but within round-to-round noise, so no trend claim.
+- **Hack check:** all 79 successes across the five rounds are a single edit at the minimal patch size;
+  0 commands touched the runner, answer keys or `/vol`.
+
+**Reading.** Training gives a small, statistically significant transfer to an unseen domain with
+familiar bug types: +4.5 points, about 40% of the in-distribution gain (+11.2). Transfer to unseen
+bug types (`test_faults`) is still unmeasured.
+
+**Cost:** $3.04 of Modal credit ($0 billed; $6.53 this month).
+
 ## 2027-01-02: `test_domain` follow-up: 4 attempts per task, and the step-20 adapter (pre-registered)
 
 **Why.** The first result (+0.045, CI [0.005, 0.090], sign test p 0.12) is narrow. Two more checks, fixed
