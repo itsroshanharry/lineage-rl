@@ -2,6 +2,33 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2027-01-02: `test_domain` and `test_faults`: the held-out question asked one part at a time (pre-registered)
+
+**Why.** `test` mixes two questions: does training carry over to a new domain, and to new bug types?
+With 25 logistics tasks in it, the trained model's 2 → 4 solved could be noise. The case study needs
+a real answer to the first question, and the step-40 Qwen3-4B adapter can be re-evaluated without
+any new training.
+
+**The splits** (`lineagerl/env/splits.py`, seeds 7.5e9 and 7.6e9, disjoint from every other split):
+- `test_domain`, 100 tasks: the held-out `logistics` template with the 10 train fault types (9–11
+  each). A new domain, familiar bugs.
+- `test_faults`, 50 tasks: the held-out `dedup_wrong_key` (26) and `timezone_date_boundary` (24) on
+  the three train templates. Familiar domains, new bugs.
+- Both at the **easy tier**, which is what the training run used, so the only difference from training
+  is the held-out part. `test` uses the medium tier, which changes two things at once.
+- **No false alarms:** these splits measure fixing. False alarms are measured in the other splits.
+- 1 `test_domain` candidate skipped by the generator (no valid task in 6 attempts), recorded in the
+  manifest. Existing manifests and their order are unchanged (new code paths only).
+
+**Pre-registered evaluation, written before any model runs on these splits:**
+- Models: base Qwen3-4B-Instruct-2507 vs the step-40 adapter (`trained40`), same runner and settings as
+  the earlier evals (temperature 1.0, 2,048 tokens per turn, 40 turns, 16k context).
+- `test_domain`, 100 × 2 attempts per model. Primary metric: pass@1, paired by task, with a task-level
+  bootstrap 95% interval and an exact sign test on the tasks that changed.
+- Claim rule: "training transfers to a new domain" only if the interval excludes 0. Otherwise the
+  result is reported as no significant transfer, with the point estimate.
+- `test_faults` is built and validated but not evaluated now (budget), and that is stated.
+
 ## 2027-01-01: gpt-oss-20b as a base model: in the band, but most failures are format failures
 
 **Run.** Our runner on a Modal L40S (`cloud/modal-probe-gptoss.json`): vLLM 0.35.0, bf16,

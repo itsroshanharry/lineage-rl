@@ -408,8 +408,9 @@ class LineageTasksetConfig(vf.TasksetConfig):
     split: str = "train"
     """"train": generated on the fly, without end (bound it with -n). Fixed sets: "test_easy",
     "test_medium", "test_hard" (in-distribution tiers), "test" (held-out template and fault types),
-    "test_v2" (harder: compound faults, misleading evidence) and "test_real" (faults planted in real
-    open-source dbt projects; evaluation only).
+    "test_v2" (harder: compound faults, misleading evidence), "test_domain" (held-out template, train
+    fault types, easy tier), "test_faults" (held-out fault types, train templates, easy tier) and
+    "test_real" (faults planted in real open-source dbt projects; evaluation only).
     The settings below apply to "train" only; a fixed split's settings come from its manifest."""
     seed: int = 0
     """Base seed of the train stream."""

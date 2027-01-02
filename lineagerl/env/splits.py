@@ -8,6 +8,11 @@
 - `test_v2`: harder tasks of a different kind, at medium size (NOTES.md, 2026-12-13): compound faults
   (two faults in the root-cause model), misleading evidence (the git log blames an innocent model) and
   precise false alarms. Unbenchmarked: no baselines yet.
+- `test_domain`, `test_faults` (NOTES.md, 2027-01-02): `test`'s two held-out questions asked one at a
+  time, at the easy tier the training run used, so only one thing differs from training. `test_domain`:
+  the held-out template with the train fault types only (a new domain, familiar bugs). `test_faults`:
+  the held-out fault types on the train templates (familiar domains, new bugs). No false alarms in
+  either: they measure fixing, and false alarms are measured elsewhere.
 
 A fixed split is a manifest (lineagerl/env/manifests/<split>.json) of (task_seed, settings, digest),
 written once by `scripts/make_splits.py`. Loading regenerates every task and checks its digest, so a
@@ -40,9 +45,11 @@ V2_TIER = dict(n_models=[50, 80], fault_depth=[2, 3, 4], fanout=[1, 2], n_distra
 V2_FALSE_ALARM_RATE = 0.25
 V2_COMPOUND_RATE = 0.5
 V2_MISLEADING_RATE = 0.5
-FIXED_SPLITS = {"test_easy": 50, "test_medium": 50, "test_hard": 50, "test": 60, "test_v2": 50}
+FIXED_SPLITS = {"test_easy": 50, "test_medium": 50, "test_hard": 50, "test": 60, "test_v2": 50,
+                "test_domain": 100, "test_faults": 50}
 SEED_BASE = {"train": 0, "test_easy": 7_000_000_000, "test_medium": 7_100_000_000, "test_hard": 7_200_000_000,
-             "test": 7_300_000_000, "test_v2": 7_400_000_000}  # disjoint task-seed ranges per split
+             "test": 7_300_000_000, "test_v2": 7_400_000_000, "test_domain": 7_500_000_000,
+             "test_faults": 7_600_000_000}  # disjoint task-seed ranges per split
 
 
 def draw_settings(rng: random.Random, template: str, fault_type: str | None, tier: dict,
@@ -72,6 +79,16 @@ def candidates(split: str):
                 s.n_faults = 2 if rng.random() < V2_COMPOUND_RATE else 1
                 s.misleading = rng.random() < V2_MISLEADING_RATE
             yield SEED_BASE[split] + i, s
+            i += 1
+            continue
+        if split in ("test_domain", "test_faults"):
+            if split == "test_domain":
+                tpl = HELDOUT_TEMPLATES[i % len(HELDOUT_TEMPLATES)]
+                ft = TRAIN_FAULT_TYPES[i % len(TRAIN_FAULT_TYPES)]
+            else:
+                tpl = TRAIN_TEMPLATES[i % len(TRAIN_TEMPLATES)]
+                ft = HELDOUT_FAULT_TYPES[(i // len(TRAIN_TEMPLATES)) % len(HELDOUT_FAULT_TYPES)]
+            yield SEED_BASE[split] + i, draw_settings(rng, tpl, ft, TIERS["easy"], False)
             i += 1
             continue
         fa = rng.random() < FALSE_ALARM_RATE
