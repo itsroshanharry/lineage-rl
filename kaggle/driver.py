@@ -182,8 +182,9 @@ def train(t: dict):
         return
     model = {"tag": t["name"] + "-eval", "id": t["args"].get("model", "Qwen/Qwen3-4B-Instruct-2507"),
              "max_model_len": t["args"].get("max-model-len", 16384),
-             "extra_args": ["--enable-lora", "--max-lora-rank", str(t["args"].get("lora-r", 16)),
-                            "--lora-modules", f"policy={adapter}"] + t.get("eval_extra_args", [])}
+             "extra_args": ["--enable-lora", "--max-lora-rank", str(t["args"].get("lora-r", 16))] + (
+                 [] if "--lora-modules" in t.get("eval_extra_args", []) else ["--lora-modules", f"policy={adapter}"])
+                 + t.get("eval_extra_args", [])}  # eval_extra_args may name several adapters itself
     proc = serve(model)
     try:
         for job in t["evals"]:
