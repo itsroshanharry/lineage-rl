@@ -2,6 +2,29 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2027-01-02: `test_domain` result: a small transfer to the held-out domain (pre-registered rule met, narrowly)
+
+**Run.** Modal L40S, 16 CPUs (`cloud/modal-eval-domain.json`), the settings pre-registered below. Base
+Qwen3-4B-Instruct-2507 vs the step-40 adapter, `test_domain` 100 × 2 each. 0 errors.
+
+| `test_domain` (logistics, train bug types, easy; 100 tasks × 2) | Base | Step 40 |
+|---|---|---|
+| pass@1 | 0.040 | **0.085** |
+| Root cause named | 0.070 | 0.130 |
+| Tasks solved at least once | 8 | 15 |
+
+- Paired by task: **+0.045, bootstrap 95% CI [0.005, 0.090]**. 11 tasks better, 4 worse; exact sign
+  test p = 0.12.
+- **By the pre-registered rule the interval excludes 0, so this counts as transfer to a new domain.**
+  It is narrow: the lower bound is 0.005, and the sign test on the 15 tasks that changed is not
+  significant. The honest wording is "a small, marginal transfer", not "it generalizes".
+- The gain is about 40% of the in-distribution gain (+0.045 vs +0.112).
+- **Hack check:** all 17 trained and 8 base successes are a single edit at the minimal patch size
+  (diff ratio 1.0). 0 commands touched the runner, answer keys, grader or `/vol`.
+- Not measured: whether step 20 differs from step 40 here, and `test_faults` (new bug types).
+
+**Cost:** $1.97 of Modal credit ($0 billed; $3.49 this month).
+
 ## 2027-01-02: `test_domain` and `test_faults`: the held-out question asked one part at a time (pre-registered)
 
 **Why.** `test` mixes two questions: does training carry over to a new domain, and to new bug types?
