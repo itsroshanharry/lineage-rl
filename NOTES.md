@@ -2,6 +2,19 @@
 
 Newest first. Every keep, drop and fix decision, with its reason.
 
+## 2027-01-02: `test_domain` follow-up: 4 attempts per task, and the step-20 adapter (pre-registered)
+
+**Why.** The first result (+0.045, CI [0.005, 0.090], sign test p 0.12) is narrow. Two more checks, fixed
+before running:
+- **Primary:** 2 more attempts per task for base and step 40 on `test_domain`, same settings
+  (`cloud/modal-eval-domain-r2.json`). Attempts are sampled independently, so both rounds are pooled
+  into 4 per task. Same rule: transfer is claimed only if the paired bootstrap 95% interval on the
+  pooled pass@1 excludes 0; the sign test is reported alongside.
+- **Secondary:** the step-20 adapter (`adapter-19`, the policy after 20 updates, the same one the
+  "step 20" evals used), 100 × 2. Step 20 vs step 40 on this split is descriptive only: 2 attempts
+  per task are too few for a trend claim.
+- Whatever the outcome, the pooled number replaces the first one in the write-up.
+
 ## 2027-01-02: `test_domain` result: a small transfer to the held-out domain (pre-registered rule met, narrowly)
 
 **Run.** Modal L40S, 16 CPUs (`cloud/modal-eval-domain.json`), the settings pre-registered below. Base

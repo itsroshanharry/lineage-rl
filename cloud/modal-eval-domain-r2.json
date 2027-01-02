@@ -1,0 +1,78 @@
+{
+ "slug": "lineagerl-modal-eval-domain-r2",
+ "owner": "itsroshanharry",
+ "title": "lineagerl-modal-eval-domain-r2",
+ "uv_version": "0.13.8",
+ "python": "3.12",
+ "vllm_spec": "vllm==0.35.0",
+ "tp": 1,
+ "stop_after_s": 14400,
+ "train": {
+  "name": "train-modal",
+  "peft_spec": "peft==0.22.0",
+  "resume": false,
+  "timeout": 72000,
+  "args": {
+   "model": "Qwen/Qwen3-4B-Instruct-2507",
+   "steps": 40,
+   "tasks": 4,
+   "group": 8,
+   "tier": "easy",
+   "seed": 1,
+   "lr": 2e-05,
+   "lora-r": 16,
+   "max-tokens": 2048,
+   "max-turns": 40,
+   "max-model-len": 16384,
+   "concurrency": 16,
+   "grade-concurrency": 4,
+   "gpu-util": 0.55,
+   "keep-server": true,
+   "is-cap": 2.0
+  },
+  "evals": [
+   {
+    "name": "domain-100x2-r2",
+    "tag": "base",
+    "served": "Qwen/Qwen3-4B-Instruct-2507",
+    "split": "test_domain",
+    "n": 100,
+    "k": 2,
+    "concurrency": 16,
+    "max_tokens": 2048,
+    "max_turns": 40,
+    "timeout": 7200
+   },
+   {
+    "name": "domain-100x2-r2",
+    "tag": "trained40",
+    "served": "policy",
+    "split": "test_domain",
+    "n": 100,
+    "k": 2,
+    "concurrency": 16,
+    "max_tokens": 2048,
+    "max_turns": 40,
+    "timeout": 7200
+   },
+   {
+    "name": "domain-100x2",
+    "tag": "trained20",
+    "served": "policy20",
+    "split": "test_domain",
+    "n": 100,
+    "k": 2,
+    "concurrency": 16,
+    "max_tokens": 2048,
+    "max_turns": 40,
+    "timeout": 7200
+   }
+  ],
+  "skip_train": true,
+  "eval_extra_args": [
+   "--lora-modules",
+   "policy=/vol/runs/train-modal/adapter-final",
+   "policy20=/vol/runs/train-modal/adapter-19"
+  ]
+ }
+}
