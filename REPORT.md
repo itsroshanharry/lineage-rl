@@ -182,8 +182,11 @@ Under the 30 s target up to 200 models. dbt start-up is about 10 s; each model a
 - `load_environment` and the taskset are built on verifiers v1 (0.5.1).
 - Splits: `train` (endless, train templates and 10 train fault types); `test` (60 tasks: 30 on the
   held-out `logistics` template, 30 with the held-out fault types `dedup_wrong_key` and
-  `timezone_date_boundary`); `test_easy`, `test_medium`, `test_hard` (50 each).
-- Fixed splits are digest-pinned manifests; all 210 tasks regenerate identically on Linux.
+  `timezone_date_boundary`); `test_easy`, `test_medium`, `test_hard` (50 each). Added later: `test_domain` (100 `logistics`
+  tasks with the train fault types) and `test_faults` (50 tasks with the two held-out fault types on
+  the train templates), both easy tier with no false alarms, each asking one generalisation question.
+  Reference 1.0 and no-op 0 on all 150.
+- Fixed splits are digest-pinned manifests; all 210 original tasks regenerate identically on Linux.
 
 | Split | Faults / false alarms | Median models | Median models upstream of the symptom |
 |---|---|---|---|
@@ -436,7 +439,8 @@ same tables.
 
 **Evaluation.**
 - Fixed splits the model never trained on: `test_easy` (same templates and fault types, new tasks,
-  50 × 2) and `test` (held-out `logistics` template and held-out fault types, 60 × 1).
+  50 × 2), `test` (held-out `logistics` template and held-out fault types, 60 × 1) and, added later,
+  `test_domain` (held-out template only, 100 × 4).
 - All evals used the same server and settings, with the model's default sampling.
 - Comparisons are paired by task: a task-level bootstrap and an exact sign test on the tasks that
   changed.
@@ -447,12 +451,21 @@ same tables.
 | `test_easy` pass@2 | 0.061 | 0.224 | 0.245 | |
 | `test_easy` root cause | 0.10 | 0.24 | 0.19 | |
 | `test` pass@1 (58 × 1) | 0.069 | 0.086 | 0.103 | +0.034 [−0.034, 0.103], p 0.63 |
+| `test_domain` pass@1 (100 × 4; step 20 100 × 2) | 0.058 | 0.075 | 0.102 | **+0.045 [0.010, 0.083]**, 18 tasks up / 7 down, p 0.043 |
+| `test_domain` root cause | 0.090 | 0.130 | 0.145 | |
 | False alarms correct (`test_easy` 1 × 2 + `test` 2 × 1) | 2/4 | 0/4 | 3/4 | too few to read |
 
 - **In distribution, a clear gain:**
   - pass@1 goes 3% → 14%, and tasks solved at least once 3 → 12 of 49.
   - Steps 20–40 added nothing measurable (+0.000 [−0.092, 0.092]).
-- **Held out, no significant change.**
+- **Held-out domain, a small transfer** (`test_domain`, pre-registered rule: the paired 95% interval
+  must exclude 0):
+  - the first 100 × 2 round gave +0.045 [0.005, 0.090], p 0.12; a pre-registered second round,
+    pooled to 4 attempts per task, gave +0.045 [0.010, 0.083], p 0.043;
+  - tasks solved at least once 16 → 27 of 100; about 40% of the in-distribution gain;
+  - step 20 (0.075, 2 attempts) is descriptive only;
+  - all 79 successes across the five rounds are a single minimal edit.
+- **On the smaller `test` split, no significant change.**
   - On the held-out fault types (`dedup_wrong_key`, `timezone_date_boundary`, 33 tasks), base and
     step 40 each solve 2.
   - The 160 training tasks were checked: none used the held-out template or fault types.
@@ -499,11 +512,12 @@ same tables.
 **Reading it.**
 - One run and one seed, with small batches.
 - RL moved a weak model's behaviour on in-distribution tasks, from submitting without a fix to fixing
-  and checking. It did not transfer to held-out templates or fault types, and more of the same
-  training did not help.
+  and checking. It transferred a little to a held-out domain (+4.5 points); transfer to held-out
+  fault types is unmeasured at a useful size (`test_faults` has no eval yet). More of the same
+  training did not help in distribution.
 - A model in the 10–60% band, more tasks per step, or filtering of zero-signal groups (DAPO-style)
   are the obvious next levers.
-- Full details: decision log, 2026-12-31.
+- Full details: decision log, 2026-12-31 and 2027-01-02.
 
 ## Costs
 

@@ -17,7 +17,7 @@ hash with a reference fix. No LLM judge is involved.
 
 **At a glance**
 - **Leaderboard (`test_medium`, bug tasks):** gpt-6-luna 0.93, qwen4-35b 0.85, gpt-oss-20b 0.24. Only luna gets the false alarms right.
-- **Training:** a small GRPO run (Qwen3-4B, $11.91 on Modal) raised pass@1 from 0.03 to 0.14 on new tasks of the kinds it trained on (p = 0.006). It did not transfer to a held-out domain or held-out bug types.
+- **Training:** a small GRPO run (Qwen3-4B, $11.91 on Modal) raised pass@1 from 0.03 to 0.14 on new tasks of the kinds it trained on (p = 0.006). On 100 tasks from a held-out domain it transferred a little: 0.058 → 0.102 (p = 0.04). Held-out bug types showed no change.
 - **Grading holds up:** every cheat in a 146-submission audit scores 0, and a 1,000-grade soak test gave 0 wrong grades.
 
 Source, full report (`REPORT.md`) and decision log (`NOTES.md`):
@@ -147,11 +147,16 @@ ones it trained on.
 | `test_easy` tasks solved at least once (of 49) | 3 | 11 | 12 |
 | `test_easy` root cause named | 0.10 | 0.24 | 0.19 |
 | `test` pass@1 (held-out domain and bug types; 58 × 1) | 0.07 | 0.09 | 0.10 |
+| `test_domain` pass@1 (held-out domain, train bug types; 100 × 4, step 20 100 × 2) | 0.058 | 0.075 | **0.102** |
 | False alarms correct (`test_easy` 1 × 2 + `test` 2 × 1; too few to read) | 2/4 | 0/4 | 3/4 |
 
 - **In distribution, the gain is real:** base → step 40 is +0.11 [0.04, 0.18], paired by task, with
   11 tasks better and 1 worse (p = 0.006).
-- **Steps 20–40 added nothing measurable,** and nothing transferred to the held-out split.
+- **Steps 20–40 added nothing measurable** in distribution.
+- **A small transfer to a new domain:** on `test_domain` (100 `logistics` tasks with the training bug
+  types, a pre-registered check), base → step 40 is +0.045 [0.010, 0.083], with 18 tasks better and
+  7 worse (p = 0.04): about 40% of the in-distribution gain. The smaller `test` split was too small
+  to see it, and on its 33 held-out-bug-type tasks base and step 40 each solved 2.
 
 **What changed in behaviour** (`test_easy`, 98 attempts per model):
 
@@ -239,6 +244,8 @@ Qwen3-4B's 320 eval attempts touched the key, the runner or the hidden data.
 | `train` | endless | Procedurally generated from seeds: 3 domains, 10 bug types |
 | `test_easy` / `test_medium` / `test_hard` | 50 each | 15–30 / 50–80 / 150–300 models; bug 1–2 / 2–4 / 4–6 layers up |
 | `test` | 60 | Generalisation: 30 on a held-out domain (`logistics`), 30 with two held-out bug types (dedup on the wrong key, timezone/date boundary) |
+| `test_domain` | 100 | Held-out domain only: `logistics` with the 10 train bug types, easy tier |
+| `test_faults` | 50 | Held-out bug types only, on the train domains, easy tier. No baselines yet |
 | `test_v2` | 50 | Harder in kind, not size (below). No baselines yet |
 | `test_real` | 30 | Real open-source dbt code (below) |
 
